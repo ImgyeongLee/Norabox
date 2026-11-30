@@ -154,7 +154,7 @@ export const ko: Messages = {
       cyberpunk: 'SF 분위기',
       garden: '로판 분위기',
       cottage: '폭신말랑 진저브레드',
-      nightcottage: '달빛 숲속 과자집',
+      nightcottage: '포근포근함',
     },
     variant: '테마 종류',
     limitedShort: '한정',
