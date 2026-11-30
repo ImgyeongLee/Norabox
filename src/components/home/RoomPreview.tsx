@@ -68,6 +68,7 @@ export function RoomPreview({ theme, code }: { theme: RoomTheme; code: string })
                         </div>
                         <input
                             type="range"
+                            data-seek
                             className="slider w-full"
                             value={38}
                             readOnly

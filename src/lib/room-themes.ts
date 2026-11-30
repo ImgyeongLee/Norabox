@@ -2,19 +2,32 @@
 // the room sees it. A theme swaps the five palette colors every component uses
 // (see @theme in globals.css), plus the page background.
 
-export const ROOM_THEMES = ["default", "mono", "white", "starry", "candy", "cosmos", "roach", "cyberpunk", "garden"] as const;
+export const ROOM_THEMES = [
+  "default",
+  "mono",
+  "white",
+  "starry",
+  "candy",
+  "cosmos",
+  "roach",
+  "cyberpunk",
+  "garden",
+  "cottage",
+  "nightcottage",
+] as const;
 export type RoomTheme = (typeof ROOM_THEMES)[number];
 
 export const isRoomTheme = (v: unknown): v is RoomTheme => ROOM_THEMES.includes(v as RoomTheme);
 
 /**
  * Themes that are a variant of another and share its card in the theme picker, which then offers
- * a switch between them: White & black is Black & white with the colors turned around.
+ * a switch between them: White & black is Black & white with the colors turned around, and the
+ * gingerbread cottage comes by day and in the forest at night.
  */
-export const THEME_VARIANT_OF: Partial<Record<RoomTheme, RoomTheme>> = { white: "mono" };
+export const THEME_VARIANT_OF: Partial<Record<RoomTheme, RoomTheme>> = { white: "mono", nightcottage: "cottage" };
 
 /** Themes with a moving background (src/components/room/ThemeBackdrop.tsx). */
-const ANIMATED_THEMES: readonly RoomTheme[] = ["starry", "candy", "cosmos", "cyberpunk", "garden"];
+const ANIMATED_THEMES: readonly RoomTheme[] = ["starry", "candy", "cosmos", "cyberpunk", "garden", "cottage", "nightcottage"];
 export const hasAnimatedBackdrop = (theme: RoomTheme) => ANIMATED_THEMES.includes(theme);
 
 /**
@@ -22,7 +35,7 @@ export const hasAnimatedBackdrop = (theme: RoomTheme) => ANIMATED_THEMES.include
  * data-room-skin="<theme>", and globals.css restyles shapes, type and effects under it
  * (the layout stays the same).
  */
-const SKINNED_THEMES: readonly RoomTheme[] = ["cyberpunk", "garden"];
+const SKINNED_THEMES: readonly RoomTheme[] = ["cyberpunk", "garden", "cottage", "nightcottage"];
 export const hasSkin = (theme: RoomTheme) => SKINNED_THEMES.includes(theme);
 
 /** Set to "off" when someone turns room background animations off; read by the room page. */
@@ -200,6 +213,43 @@ export const THEME_PALETTES: Record<RoomTheme, Palette> = {
       "repeating-linear-gradient(45deg, rgb(63 107 58 / 0.06) 0 1px, transparent 1px 28px)",
       "repeating-linear-gradient(-45deg, rgb(63 107 58 / 0.06) 0 1px, transparent 1px 28px)",
       "#f6efdf",
+    ].join(", "),
+  },
+  cottage: {
+    // Hansel and Gretel's gingerbread cottage by day, offered for a limited time
+    // (src/lib/limited-themes.ts). Soft and puffy: caramel cream floor, marshmallow cards,
+    // biscuit borders, cocoa text (~14:1 on the cards) and a gingerbread brown accent (~7.9:1).
+    // Raspberry jam marks the main buttons through the skin in globals.css.
+    pine: "#f8ead6",
+    fern: "#fffaf3",
+    leaf: "#d6a26a",
+    moss: "#7a3f22",
+    lime: "#3a2318",
+    scheme: "light",
+    danger: "#b3261e",
+    pageBackground: [
+      // Powdered sugar and crumbs over caramel cream.
+      "radial-gradient(circle, rgb(255 255 255 / 0.75) 2px, transparent 2.5px) 0 0 / 46px 46px",
+      "radial-gradient(circle, rgb(214 162 106 / 0.22) 2.5px, transparent 3px) 23px 31px / 62px 62px",
+      "radial-gradient(1100px 560px at 50% -10%, rgb(255 250 243 / 0.7), transparent 60%)",
+      "#f8ead6",
+    ].join(", "),
+  },
+  nightcottage: {
+    // The same cottage in the forest at night (a variant of "cottage"): forest navy floor,
+    // chocolate cards lit from inside like the cottage windows, cream text (~12:1 on the cards)
+    // and a honey accent (~7.7:1). Strawberry jam marks the main buttons through the skin.
+    pine: "#141f2b",
+    fern: "#3a2a22",
+    leaf: "#a8743f",
+    moss: "#f2b86a",
+    lime: "#fbeedd",
+    danger: "#ff9a8a",
+    pageBackground: [
+      // Moonlight from the top right, the forest's green at the bottom, then the night.
+      "radial-gradient(520px 420px at 88% 4%, rgb(255 236 190 / 0.16), transparent 70%)",
+      "radial-gradient(900px 600px at 50% 110%, rgb(46 74 62 / 0.55), transparent 70%)",
+      "#141f2b",
     ].join(", "),
   },
 };

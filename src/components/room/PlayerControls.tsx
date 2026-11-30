@@ -70,6 +70,8 @@ export function PlayerControls({ current, playback, loopMode, canControl, hasIte
             <div>
                 <input
                     type="range"
+                    // data-seek: room skins can tell the seek bar from the volume sliders (globals.css).
+                    data-seek
                     className="slider w-full"
                     min={0}
                     max={duration ?? 1}

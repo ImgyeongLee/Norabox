@@ -1,7 +1,7 @@
-import { Chakra_Petch, Cinzel, Gowun_Batang, Orbitron } from 'next/font/google';
+import { Chakra_Petch, Cinzel, Fredoka, Gowun_Batang, Jua, Orbitron } from 'next/font/google';
 import type { RoomTheme } from '@/lib/room-themes';
 
-// Fonts of the skinned room themes (globals.css: --font-cyber-*, --font-garden-*), shared by the
+// Fonts of the skinned room themes (globals.css: --font-cyber-*, --font-garden-*, --font-cottage-*), shared by the
 // room page and the theme preview on the home page. Not preloaded: Next.js serves them from this
 // site, and a browser downloads one only when text in it is on screen, i.e. in a room (or a
 // preview) with that theme.
@@ -35,8 +35,27 @@ const gardenSerif = Gowun_Batang({
     display: 'swap',
 });
 
+// Round, puffy letters for the gingerbread cottage: Fredoka for the room code, Jua (Korean) for
+// buttons, tabs and the playing song's title.
+const cottageDisplay = Fredoka({
+    subsets: ['latin'],
+    weight: ['700'],
+    variable: '--font-cottage-display',
+    preload: false,
+    display: 'swap',
+});
+const cottageRound = Jua({
+    weight: ['400'],
+    variable: '--font-cottage-round',
+    preload: false,
+    display: 'swap',
+});
+const cottageFonts = `${cottageDisplay.variable} ${cottageRound.variable}`;
+
 /** Class names that define a skinned theme's font variables, for the element carrying its skin. */
 export const SKIN_FONTS: Partial<Record<RoomTheme, string>> = {
     cyberpunk: `${cyberDisplay.variable} ${cyberLabel.variable}`,
     garden: `${gardenDisplay.variable} ${gardenSerif.variable}`,
+    cottage: cottageFonts,
+    nightcottage: cottageFonts,
 };

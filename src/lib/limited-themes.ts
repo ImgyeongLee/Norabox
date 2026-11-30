@@ -9,6 +9,9 @@ import { ROOM_THEMES, type RoomTheme } from '@/lib/room-themes';
 export const LIMITED_THEMES: Partial<Record<RoomTheme, string>> = {
     cyberpunk: 'ROOM_THEME_CYBERPUNK_UNTIL',
     garden: 'ROOM_THEME_GARDEN_UNTIL',
+    // Day and night versions of one theme, so they share one deadline.
+    cottage: 'ROOM_THEME_COTTAGE_UNTIL',
+    nightcottage: 'ROOM_THEME_COTTAGE_UNTIL',
 };
 
 type Env = Record<string, string | undefined>;

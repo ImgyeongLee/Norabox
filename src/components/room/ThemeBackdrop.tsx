@@ -17,7 +17,11 @@ export function ThemeBackdrop({ theme, contained = false }: { theme: RoomTheme; 
                   ? ['cyber-grid', 'cyber-scanlines']
                   : theme === 'garden'
                     ? ['garden-petals garden-petals-a', 'garden-petals garden-petals-b']
-                    : null;
+                    : theme === 'cottage'
+                      ? ['cottage-fall cottage-fall-a', 'cottage-fall cottage-fall-b', 'cottage-pebbles']
+                      : theme === 'nightcottage'
+                        ? ['cottage-moon', 'cottage-trees', 'backdrop-twinkle cottage-flies', 'cottage-pebbles cottage-pebbles-glow']
+                        : null;
     if (!layers) return null;
     return (
         // contained: fills its positioned parent (the theme preview) instead of the window.

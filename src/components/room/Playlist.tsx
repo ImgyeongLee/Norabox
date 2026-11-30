@@ -196,6 +196,8 @@ function Row({
                     />
                     {playing && (
                         <span
+                            // data-now-playing: room skins can redraw the bars (globals.css).
+                            data-now-playing
                             className="absolute inset-0 flex items-end justify-center gap-0.5 rounded-md bg-pine/60 pb-1.5"
                             aria-label={t.playlist.nowPlaying}>
                             {[0, 1, 2].map((i) => (
