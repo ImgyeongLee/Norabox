@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { endSession, getCurrentUser } from '@/lib/auth';
+import { purgeAvatar } from '@/lib/avatar-cache';
 import { jsonError, readJson, validationError } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { deleteOrphanScenarios } from '@/lib/scenarios';
@@ -48,6 +49,7 @@ export async function DELETE(req: Request) {
             console.error('[account] delete from S3 failed', e);
             return jsonError('generic', 502);
         }
+        await purgeAvatar(me.id);
     }
     await prisma.user.deleteMany({ where: { id: me.id } });
     await endSession();

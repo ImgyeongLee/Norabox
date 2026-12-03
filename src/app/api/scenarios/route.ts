@@ -3,6 +3,8 @@ import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { scenarioKey } from '@/lib/validation';
 
+const NO_STORE = { 'Cache-Control': 'private, no-store' };
+
 /**
  * Existing scenarios whose title matches the query, for the post editor's suggestions.
  * Only scenarios used by public posts (or the user's own) are suggested, so private
@@ -10,7 +12,8 @@ import { scenarioKey } from '@/lib/validation';
  */
 export async function GET(req: NextRequest) {
     const q = scenarioKey(req.nextUrl.searchParams.get('q') ?? '').slice(0, 120);
-    if (!q) return NextResponse.json({ scenarios: [] });
+    // The answer depends on who is asking (their own private posts count), so it is never cached.
+    if (!q) return NextResponse.json({ scenarios: [] }, { headers: NO_STORE });
     const me = await getCurrentUser();
     const visible = { OR: [{ visibility: 'public' }, ...(me ? [{ authorId: me.id }] : [])] };
     const rows = await prisma.scenario.findMany({
@@ -22,5 +25,5 @@ export async function GET(req: NextRequest) {
         .map((r) => ({ id: r.id, name: r.name, writer: r.writer, posts: r._count.posts }))
         .sort((a, b) => b.posts - a.posts || a.name.localeCompare(b.name))
         .slice(0, 8);
-    return NextResponse.json({ scenarios });
+    return NextResponse.json({ scenarios }, { headers: NO_STORE });
 }

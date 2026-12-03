@@ -1,3 +1,4 @@
+import { tagAvatar } from '@/lib/avatar-cache';
 import { prisma } from '@/lib/prisma';
 import { avatarKey, getImage } from '@/lib/storage';
 import { USER_ACTIVE } from '@/lib/users';
@@ -12,11 +13,17 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/users/[id]/avat
     const user = await prisma.user.findUnique({ where: { id, status: USER_ACTIVE }, select: { avatarMime: true } });
     if (!user?.avatarMime) return notFound();
 
-    const image = await getImage(avatarKey(id)).catch((e) => {
+    let image;
+    try {
+        image = await getImage(avatarKey(id));
+    } catch (e) {
+        // Not cached anywhere: a storage hiccup must not look like "no image" for the next 5 minutes.
         console.error('[avatar] read from S3 failed', e);
-        return null;
-    });
+        return new Response('Image unavailable', { status: 502, headers: { 'Cache-Control': 'no-store' } });
+    }
     if (!image) return notFound();
+    // Replacing or removing the image, or deleting the account, drops this copy from the CDN.
+    await tagAvatar(id);
     return new Response(image.body, {
         headers: {
             'Content-Type': image.contentType ?? user.avatarMime,
