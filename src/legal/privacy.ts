@@ -20,7 +20,7 @@ Norabox(이하 "서비스")를 운영하는 Imgyeong Lee(이하 "운영자")는 
 **로그인 없이 방을 이용할 때**
 - 방에서 쓰는 표시 이름: 방에 있는 동안에만 쓰이며 저장하지 않습니다.
 - 방을 만든 사람을 알아보기 위한 무작위 식별자: 이용자의 브라우저에만 저장됩니다.
-- 방의 이름과 재생목록: 아무도 없는 상태로 6시간이 지나면 삭제됩니다.
+- 방의 이름과 재생목록: 아무도 없는 상태로 24시간이 지나면 삭제됩니다.
 
 **자동으로 생성되는 정보**
 - 쿠키: 로그인 유지, 선택한 언어, 배경 애니메이션 설정, 흰색·검은색 화면 설정 (아래 6항)
@@ -29,7 +29,7 @@ Norabox(이하 "서비스")를 운영하는 Imgyeong Lee(이하 "운영자")는 
 
 ## 2. 보관 기간과 파기
 - 회원 정보(이메일 주소 포함)와 프로필 사진, 플레이리스트, 메모, 좋아요 등 게시물은 탈퇴하면 즉시 삭제합니다.
-- 방 정보는 6시간 동안 활동이 없으면 삭제합니다. 탈퇴 전에 방에 남은 사용자 이름, 방 이름과 재생목록도 이때 함께 삭제됩니다.
+- 방 정보는 24시간 동안 활동이 없으면 삭제합니다. 탈퇴 전에 방에 남은 사용자 이름, 방 이름과 재생목록도 이때 함께 삭제됩니다.
 - 다만 관련 법령에 따라 보관 의무가 있는 정보는 해당 기간 동안 보관합니다.
 - 삭제한 정보는 복구할 수 없는 방법으로 파기합니다.
 
@@ -100,7 +100,7 @@ Imgyeong Lee (the "Operator"), who runs Norabox (the "Service"), values your pri
 **When you use a room without logging in**
 - The display name you use in a room: used only while you're in the room, and not stored.
 - A random ID that recognizes who created a room: stored only in your browser.
-- Room names and playlists: deleted after 6 hours with nobody in the room.
+- Room names and playlists: deleted after 24 hours with nobody in the room.
 
 **Created automatically**
 - Cookies: to keep you logged in, and to remember your language, background animation and white & black look settings (section 6)
@@ -109,7 +109,7 @@ Imgyeong Lee (the "Operator"), who runs Norabox (the "Service"), values your pri
 
 ## 2. Retention and Deletion
 - Member information (including the email address) and content such as your profile image, playlists, memos and likes are deleted immediately when you delete your account.
-- Room information is deleted after 6 hours without activity. Usernames, room names and playlists left in rooms before you deleted your account are deleted with it at that time.
+- Room information is deleted after 24 hours without activity. Usernames, room names and playlists left in rooms before you deleted your account are deleted with it at that time.
 - Information that must be kept by law is kept for the period the law requires.
 - Deleted information is destroyed so that it can't be recovered.
 

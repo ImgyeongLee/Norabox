@@ -150,7 +150,7 @@ export const ja: Messages = {
     },
     myRooms: {
         title: 'あなたのルームが開いています',
-        hint: '誰もいない状態が6時間続くと消えます。',
+        hint: '誰もいない状態が24時間続くと消えます。',
         enter: '入る',
         enterLabel: (code) => `ルーム${code}に入る`,
         close: '閉じる',

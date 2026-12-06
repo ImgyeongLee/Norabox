@@ -166,7 +166,7 @@ export const en = {
   },
   myRooms: {
     title: 'Your rooms are still open',
-    hint: 'A room closes after 6 hours with nobody in it.',
+    hint: 'A room closes after 24 hours with nobody in it.',
     enter: 'Enter',
     enterLabel: (code: string) => `Enter room ${code}`,
     close: 'Close',

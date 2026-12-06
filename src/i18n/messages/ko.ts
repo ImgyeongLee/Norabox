@@ -165,7 +165,7 @@ export const ko: Messages = {
   },
   myRooms: {
     title: '내가 만든 방이 열려 있어요',
-    hint: '아무도 없이 6시간이 지나면 사라져요.',
+    hint: '아무도 없이 24시간이 지나면 사라져요.',
     enter: '들어가기',
     enterLabel: (code) => `${code} 방에 들어가기`,
     close: '닫기',
