@@ -26,7 +26,7 @@ import { useI18n } from '@/i18n/client';
 import { forgetJoin, getJoinedName, getNickname, rememberJoin, setNickname } from '@/lib/client-identity';
 import { formatDuration } from '@/lib/format';
 import { MAX_POST_TRACKS, MAX_ROOM_ITEMS } from '@/lib/limits';
-import { DEFAULT_FOLDED, FOLDED_SIZE, type CustomTheme, type FoldedPosition } from '@/lib/custom-theme';
+import { DEFAULT_FOLDED, FOLDED_POSITION_CLASS, FOLDED_SIZE, type CustomTheme } from '@/lib/custom-theme';
 import type { ThemeOption } from '@/lib/limited-themes';
 import type { RoomTheme } from '@/lib/room-themes';
 import { canControl as canControlRole, type AckResult } from '@/lib/room-types';
@@ -55,9 +55,6 @@ type Props = {
 
 /** The room's admin edits its theme in a dialog; these are what it needs. */
 type ThemeEditing = Pick<Props, 'customTheme' | 'preset' | 'themes' | 'customAccess' | 'uploadsAvailable'>;
-
-/** Where the folded room's player card sits (the room's custom theme picks; globals.css sizes it). */
-const COMPACT_POS_CLASS: Record<FoldedPosition, string> = { left: 'mr-auto', center: 'mx-auto', right: 'ml-auto' };
 
 const VOLUME_KEY = 'norabox:volume';
 const MUTED_KEY = 'norabox:muted';
@@ -491,7 +488,7 @@ function RoomView({
             <div className={`grid gap-5 ${panelOpen ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : ''}`}>
                 {/* Player column */}
                 <div
-                    className={panelOpen ? 'space-y-5' : `room-compact w-full ${COMPACT_POS_CLASS[folded.position]}`}
+                    className={panelOpen ? 'space-y-5' : `room-compact w-full ${FOLDED_POSITION_CLASS[folded.position]}`}
                     style={panelOpen ? undefined : ({ '--fold-scale': FOLDED_SIZE[folded.size].scale } as React.CSSProperties)}>
                     <div className={`card ${panelOpen ? 'space-y-5 p-3 sm:p-5' : 'space-y-3 p-3 sm:p-4'}`}>
                         <div className="relative">

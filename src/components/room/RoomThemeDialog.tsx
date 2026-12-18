@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { LuArrowLeft, LuX } from 'react-icons/lu';
+import { LuX } from 'react-icons/lu';
 import { Icon } from '@/components/icons';
 import { RoomPreview } from '@/components/home/RoomPreview';
-import { CustomThemeEditor, PhonePreview, saveRoomTheme, type CustomDraft } from '@/components/theme/CustomThemeEditor';
+import { PhonePreview, saveRoomTheme, type CustomDraft } from '@/components/theme/CustomThemeEditor';
 import { CustomRoomPreview } from '@/components/theme/CustomRoomPreview';
-import { SavedThemeList, SaveToMyThemes, useSavedThemes } from '@/components/theme/SavedThemes';
+import { FullThemeEditor } from '@/components/theme/FullThemeEditor';
+import { SavedThemeList, useSavedThemes } from '@/components/theme/SavedThemes';
 import { CustomThemeCard, PresetList, type CustomAccess } from '@/components/theme/ThemePicker';
 import { useI18n } from '@/i18n/client';
 import { DEFAULT_CUSTOM_THEME, type CustomTheme, type SavedThemeView } from '@/lib/custom-theme';
@@ -20,8 +21,8 @@ type Pick = { kind: 'preset'; id: RoomTheme } | { kind: 'saved'; theme: SavedThe
 /**
  * The room admin's theme picker, inside the room: the same choices as when making the room (the
  * custom theme, the member's saved themes, the ready-made themes, the limited-time ones), with a
- * preview. The custom theme opens its editor in place of the list, with a button under it that
- * saves the theme being edited to "My themes". Custom and saved themes need a member with a
+ * preview. The custom theme opens the full-screen editor over it (FullThemeEditor), whose toolbar
+ * applies the theme or saves it to "My themes"; closing it comes back here with the custom theme picked. Custom and saved themes need a member with a
  * confirmed email; any admin may switch between ready-made ones. "Apply this theme" stores the
  * pick; `onSaved` then has everyone in the room reload it.
  *
@@ -57,8 +58,8 @@ export function RoomThemeDialog({
     const titleId = useId();
     const [pick, setPick] = useState<Pick>(current ? { kind: 'custom' } : { kind: 'preset', id: preset });
     const [saved, setSaved] = useSavedThemes(customAccess === 'ok');
-    /** The theme list, or the custom theme's editor in its place. */
-    const [panel, setPanel] = useState<'list' | 'custom'>('list');
+    /** The full-screen custom theme editor is open. */
+    const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState<CustomDraft>(() => ({
         theme: current?.theme ?? DEFAULT_CUSTOM_THEME,
         image: current?.imageUrl ? { url: current.imageUrl, from: `room:${code}` } : null,
@@ -82,7 +83,8 @@ export function RoomThemeDialog({
     function openCustom() {
         if (customAccess !== 'ok') return;
         setPick({ kind: 'custom' });
-        setPanel('custom');
+        setError(null);
+        setEditing(true);
     }
 
     async function apply() {
@@ -146,51 +148,25 @@ export function RoomThemeDialog({
                         )}
                     </div>
                     <div className="space-y-4">
-                        {panel === 'custom' && pick.kind === 'custom' ? (
-                            <>
-                                <div className="flex items-center justify-between gap-2">
-                                    <button type="button" onClick={() => setPanel('list')} className="btn-ghost -ml-3 px-3">
-                                        <Icon as={LuArrowLeft} className="size-4" />
-                                        {ct.back}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => setDraft({ theme: DEFAULT_CUSTOM_THEME, image: draft.image })}
-                                        className="btn-ghost px-3">
-                                        {ct.reset}
-                                    </button>
-                                </div>
-                                <p className="text-sm text-lime/70">{ct.lead}</p>
-                                <CustomThemeEditor draft={draft} onChange={setDraft} uploadsAvailable={uploadsAvailable} />
-                                <SaveToMyThemes
-                                    draft={draft}
-                                    roomCode={code}
-                                    onSaved={(theme) => setSaved((list) => [theme, ...(list ?? [])])}
-                                />
-                            </>
-                        ) : (
-                            <>
-                                <CustomThemeCard
-                                    access={customAccess}
-                                    active={pick.kind === 'custom'}
-                                    imageUrl={draft.image?.url ?? null}
-                                    onOpen={openCustom}
-                                />
-                                <SavedThemeList
-                                    themes={saved}
-                                    chosenId={pick.kind === 'saved' ? pick.theme.id : null}
-                                    onPick={(theme) => setPick({ kind: 'saved', theme })}
-                                />
-                                <div className="flex items-center gap-2 text-xs text-lime/70">
-                                    <span className="h-px flex-1 bg-leaf/45" />
-                                    {ct.orPick}
-                                    <span className="h-px flex-1 bg-leaf/45" />
-                                </div>
-                                <PresetList themes={themes} chosen={chosenPreset} onPick={(id) => setPick({ kind: 'preset', id })} />
-                                {current && pick.kind === 'preset' && (
-                                    <p className="text-xs text-lime/60">{ct.presetDropsCustom}</p>
-                                )}
-                            </>
+                        <CustomThemeCard
+                            access={customAccess}
+                            active={pick.kind === 'custom'}
+                            imageUrl={draft.image?.url ?? null}
+                            onOpen={openCustom}
+                        />
+                        <SavedThemeList
+                            themes={saved}
+                            chosenId={pick.kind === 'saved' ? pick.theme.id : null}
+                            onPick={(theme) => setPick({ kind: 'saved', theme })}
+                        />
+                        <div className="flex items-center gap-2 text-xs text-lime/70">
+                            <span className="h-px flex-1 bg-leaf/45" />
+                            {ct.orPick}
+                            <span className="h-px flex-1 bg-leaf/45" />
+                        </div>
+                        <PresetList themes={themes} chosen={chosenPreset} onPick={(id) => setPick({ kind: 'preset', id })} />
+                        {current && pick.kind === 'preset' && (
+                            <p className="text-xs text-lime/60">{ct.presetDropsCustom}</p>
                         )}
                     </div>
                 </div>
@@ -209,6 +185,23 @@ export function RoomThemeDialog({
                     </button>
                 </div>
             </div>
+            {editing && (
+                <FullThemeEditor
+                    code={code}
+                    draft={draft}
+                    onChange={setDraft}
+                    uploadsAvailable={uploadsAvailable}
+                    onClose={() => setEditing(false)}
+                    busy={busy}
+                    status={error ? { text: error, error: true } : null}
+                    saveMine={{ roomCode: code, onSaved: (theme) => setSaved((list) => [theme, ...(list ?? [])]) }}
+                    actions={
+                        <button type="button" disabled={busy} onClick={apply} className="btn-primary whitespace-nowrap px-4 py-2 text-sm">
+                            {busy ? ct.applying : ct.apply}
+                        </button>
+                    }
+                />
+            )}
         </dialog>,
         document.body,
     );

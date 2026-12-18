@@ -4,6 +4,7 @@
 import { useRef, useState } from 'react';
 import { LuImagePlus, LuRotateCcw } from 'react-icons/lu';
 import { Icon } from '@/components/icons';
+import { Wallpaper as WallpaperLayer } from '@/components/theme/Wallpaper';
 import { useI18n } from '@/i18n/client';
 import { prepareBackground, type PreparedBackground } from '@/lib/background-image';
 import { getClientId } from '@/lib/client-identity';
@@ -17,12 +18,12 @@ import {
     customThemeVars,
     DEFAULT_WALLPAPER,
     FOLDED_POSITIONS,
+    GLASS_BLUR_RANGE,
     FOLDED_SIZES,
     MIN_CARD_OPACITY,
     readability,
     TEXT_SWATCHES,
     WALLPAPER_RANGES,
-    wallpaperStyle,
     type CustomTheme,
     type Wallpaper,
     type WallpaperSetting,
@@ -197,6 +198,40 @@ export function CustomThemeEditor({
                     <span>{ct.opacityMore}</span>
                 </div>
                 {theme.opacity < 45 && <p className="text-xs text-danger">{ct.opacityWarn}</p>}
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-leaf/50 bg-pine/30 p-3">
+                    <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold">{ct.glassTitle}</p>
+                        <p className="text-xs text-lime/65">{ct.glassHint}</p>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={theme.glass}
+                        aria-label={ct.glassTitle}
+                        onClick={() => setTheme({ glass: !theme.glass })}
+                        className={`relative h-6 w-11 shrink-0 rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime/70 ${
+                            theme.glass ? 'bg-moss' : 'bg-leaf/60'
+                        }`}>
+                        <span
+                            className={`absolute left-0 top-0.5 size-5 rounded-full bg-pine shadow transition-transform ${
+                                theme.glass ? 'translate-x-5.5' : 'translate-x-0.5'
+                            }`}
+                        />
+                    </button>
+                    {theme.glass && (
+                        <div className="basis-full">
+                            <Slider
+                                label={ct.glassBlur}
+                                ariaLabel={ct.glassBlur}
+                                value={theme.glassBlur}
+                                min={GLASS_BLUR_RANGE[0]}
+                                max={GLASS_BLUR_RANGE[1]}
+                                unit="px"
+                                onChange={(glassBlur) => setTheme({ glassBlur })}
+                            />
+                        </div>
+                    )}
+                </div>
             </section>
 
             {/* 4. The player while the side panel is folded */}
@@ -533,14 +568,21 @@ function WallpaperAdjust({
 export function PhonePreview({ theme, imageUrl }: { theme: CustomTheme; imageUrl: string | null }) {
     const { t } = useI18n();
     const p = customPalette(theme);
-    const card = { background: `color-mix(in srgb, ${p.fern} ${theme.opacity}%, transparent)`, borderColor: `color-mix(in srgb, ${p.lime} 16%, transparent)` };
+    // The phone is small, so the frosted glass blurs less to look the same.
+    const backdrop = theme.glass ? `blur(${Math.round((theme.glassBlur / 3) * 10) / 10}px)` : undefined;
+    const card = {
+        background: `color-mix(in srgb, ${p.fern} ${theme.opacity}%, transparent)`,
+        borderColor: `color-mix(in srgb, ${p.lime} 16%, transparent)`,
+        backdropFilter: backdrop,
+        WebkitBackdropFilter: backdrop,
+    };
     return (
         <div className="flex items-center gap-4 rounded-2xl border border-leaf/50 bg-fern/30 p-3">
             <div
                 aria-hidden
                 className="relative h-48 w-24 shrink-0 overflow-hidden rounded-[18px] border-[3px] border-[#2a2f2b]"
                 style={{ ...paletteVars(p), ...customThemeVars(theme), background: p.pine } as React.CSSProperties}>
-                <div className="room-wallpaper room-wallpaper-contained" style={wallpaperStyle(imageUrl, theme.wallpaper, 0.25)} />
+                <WallpaperLayer imageUrl={imageUrl} wallpaper={theme.wallpaper} blurScale={0.25} contained />
                 <div className="relative z-10 flex h-full flex-col gap-1.5 px-2 pb-2 pt-6">
                     <div className="h-14 rounded-lg border" style={card} />
                     <div className="flex-1 rounded-lg border" style={card} />

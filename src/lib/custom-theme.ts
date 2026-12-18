@@ -24,8 +24,11 @@ export const WALLPAPER_RANGES = {
     /** The point of the image kept in view (%, 0 = left / top). Phones show a narrow middle strip around it. */
     x: [0, 100],
     y: [0, 100],
-    /** Zoom (%), toward that point. */
-    zoom: [100, 200],
+    /**
+     * Zoom (%), toward that point. 100 fills the screen (cropping what doesn't fit); below it the
+     * image shrinks, down to where even a tall image shows whole, over a blurred copy of itself.
+     */
+    zoom: [30, 200],
     /** Blur (px at full-screen size). */
     blur: [0, 20],
     /** Filters (%): 100 = unchanged for brightness, contrast and saturation; 0 for the rest. */
@@ -83,6 +86,13 @@ export const FOLDED_SIZE: Record<FoldedSize, { scale: number }> = {
     large: { scale: 1 },
 };
 
+/** The folded player's column, pushed to the theme's side (Tailwind margins; RoomClient, FullThemeEditor). */
+export const FOLDED_POSITION_CLASS: Record<FoldedPosition, string> = { left: 'mr-auto', center: 'mx-auto', right: 'ml-auto' };
+
+/** The frosted glass's blur (px at full-screen size): its range, and where new themes start. */
+export const GLASS_BLUR_RANGE = [1, 20] as const;
+export const DEFAULT_GLASS_BLUR = 6;
+
 export const customThemeSchema = z.object({
     /** Cards: the player, playlist and other panels. */
     card: hex,
@@ -92,6 +102,10 @@ export const customThemeSchema = z.object({
     text: hex.nullable(),
     /** Card opacity in percent. */
     opacity: int(MIN_CARD_OPACITY, 100),
+    /** Frosted glass: the wallpaper shows blurred through see-through cards. Off for older themes. */
+    glass: z.boolean().default(false),
+    /** How much the frosted glass blurs (px at full-screen size). */
+    glassBlur: int(GLASS_BLUR_RANGE[0], GLASS_BLUR_RANGE[1]).default(DEFAULT_GLASS_BLUR),
     wallpaper: wallpaperSchema.default(DEFAULT_WALLPAPER),
     /** The player while the side panel is folded away. */
     folded: foldedSchema.default(DEFAULT_FOLDED),
@@ -103,6 +117,8 @@ export const DEFAULT_CUSTOM_THEME: CustomTheme = {
     accent: '#e6b84f',
     text: null,
     opacity: 70,
+    glass: false,
+    glassBlur: DEFAULT_GLASS_BLUR,
     wallpaper: DEFAULT_WALLPAPER,
     folded: DEFAULT_FOLDED,
 };
@@ -115,14 +131,7 @@ export const DEFAULT_CUSTOM_THEME: CustomTheme = {
  */
 export function wallpaperStyle(imageUrl: string | null, w: Wallpaper, blurScale = 1): CSSProperties {
     const blur = Math.round(w.blur * blurScale * 10) / 10;
-    const filters = [
-        blur > 0 && `blur(${blur}px)`,
-        w.brightness !== 100 && `brightness(${w.brightness}%)`,
-        w.contrast !== 100 && `contrast(${w.contrast}%)`,
-        w.saturation !== 100 && `saturate(${w.saturation}%)`,
-        w.grayscale > 0 && `grayscale(${w.grayscale}%)`,
-        w.warmth > 0 && `sepia(${w.warmth}%)`,
-    ].filter(Boolean);
+    const filters = wallpaperFilters(w, blur, w.brightness);
     return {
         backgroundImage: imageUrl ? `url("${imageUrl}")` : SAMPLE_WALLPAPER,
         backgroundSize: 'cover',
@@ -132,6 +141,39 @@ export function wallpaperStyle(imageUrl: string | null, w: Wallpaper, blurScale 
         transformOrigin: `${w.x}% ${w.y}%`,
         filter: filters.length ? filters.join(' ') : undefined,
         inset: blur > 0 ? `${-2 * blur}px` : 0,
+    };
+}
+
+/** The CSS filters for the wallpaper's settings, with `blur` (px) and `brightness` (%) given. */
+function wallpaperFilters(w: Wallpaper, blur: number, brightness: number) {
+    return [
+        blur > 0 && `blur(${blur}px)`,
+        brightness !== 100 && `brightness(${brightness}%)`,
+        w.contrast !== 100 && `contrast(${w.contrast}%)`,
+        w.saturation !== 100 && `saturate(${w.saturation}%)`,
+        w.grayscale > 0 && `grayscale(${w.grayscale}%)`,
+        w.warmth > 0 && `sepia(${w.warmth}%)`,
+    ].filter(Boolean);
+}
+
+/** Blur (px at full-screen size) of the copy that fills the screen around a zoomed-out wallpaper. */
+const FILL_BLUR = 40;
+
+/**
+ * Inline style for the layer behind a zoomed-out wallpaper (zoom under 100): the same image filling
+ * the screen, heavily blurred and a little darker, so the space around the shrunken image isn't
+ * empty. Null when the wallpaper fills the screen itself.
+ */
+export function wallpaperFillStyle(imageUrl: string | null, w: Wallpaper, blurScale = 1): CSSProperties | null {
+    if (w.zoom >= 100) return null;
+    const blur = Math.round(FILL_BLUR * blurScale * 10) / 10;
+    return {
+        backgroundImage: imageUrl ? `url("${imageUrl}")` : SAMPLE_WALLPAPER,
+        backgroundSize: 'cover',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'center',
+        filter: wallpaperFilters(w, blur, Math.round(w.brightness * 0.75)).join(' '),
+        inset: `${-2 * blur}px`,
     };
 }
 
@@ -202,11 +244,15 @@ export function customPalette(theme: CustomTheme): Palette {
     };
 }
 
-/** CSS variables the custom-theme rules in globals.css read (card opacity, the title's shadow). */
-export function customThemeVars(theme: CustomTheme): Record<string, string> {
+/**
+ * CSS variables the custom-theme rules in globals.css read (card opacity, frosted glass, the title's
+ * shadow). `blurScale` shrinks the glass's blur for previews smaller than the screen.
+ */
+export function customThemeVars(theme: CustomTheme, blurScale = 1): Record<string, string> {
     const lightText = customPalette(theme).scheme === 'dark';
     return {
         '--card-opacity': `${theme.opacity}%`,
+        '--card-backdrop': theme.glass ? `blur(${Math.round(theme.glassBlur * blurScale * 10) / 10}px)` : 'none',
         // Keeps the room's name readable straight on the wallpaper, whatever the image.
         '--wall-shadow': lightText
             ? '0 1px 3px rgb(0 0 0 / 0.75), 0 0 14px rgb(0 0 0 / 0.45)'

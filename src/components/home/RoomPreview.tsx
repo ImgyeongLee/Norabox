@@ -3,13 +3,13 @@
 import { GripIcon, NextIcon, PauseIcon, PrevIcon } from '@/components/icons';
 import { RoleBadge } from '@/components/room/MembersPanel';
 import { ThemeBackdrop } from '@/components/room/ThemeBackdrop';
+import { Wallpaper } from '@/components/theme/Wallpaper';
 import { useI18n } from '@/i18n/client';
 import {
     customPalette,
     customThemeVars,
     DEFAULT_FOLDED,
     FOLDED_SIZE,
-    wallpaperStyle,
     type CustomTheme,
     type FoldedPosition,
 } from '@/lib/custom-theme';
@@ -53,7 +53,8 @@ export function RoomPreview({
             style={
                 {
                     ...paletteVars(p),
-                    ...(custom ? customThemeVars(custom.theme) : {}),
+                    // About half the screen's width, so the frosted glass blurs half as much.
+                    ...(custom ? customThemeVars(custom.theme, 0.5) : {}),
                     background: p.pageBackground,
                     color: 'var(--color-lime)',
                 } as React.CSSProperties
@@ -61,10 +62,7 @@ export function RoomPreview({
             {custom ? (
                 <>
                     {/* About half the screen's width, so blur is halved to look the same. */}
-                    <div
-                        className="room-wallpaper room-wallpaper-contained"
-                        style={wallpaperStyle(custom.imageUrl, custom.theme.wallpaper, 0.5)}
-                    />
+                    <Wallpaper imageUrl={custom.imageUrl} wallpaper={custom.theme.wallpaper} blurScale={0.5} contained />
                     {!custom.imageUrl && (
                         <span className="absolute right-3 top-3 z-20 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-bold text-white">
                             {t.customTheme.sample}

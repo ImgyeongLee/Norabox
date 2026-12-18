@@ -1477,11 +1477,11 @@ body [data-room-preview][data-room-skin="cyberpunk"] .card {
   position: absolute;
   z-index: 0;
 }
-/* As in the editor's previews: the owner's opacity alone, no frosted blur over the wallpaper (its
-   own blur is a wallpaper setting). */
+/* The owner's opacity, and the frosted-glass blur over the wallpaper only if the theme turns it on
+   (--card-backdrop, src/lib/custom-theme.ts). */
 [data-room-custom] .card {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: var(--card-backdrop, none);
+  backdrop-filter: var(--card-backdrop, none);
   background-color: color-mix(in srgb, var(--color-fern) var(--card-opacity, 70%), transparent);
 }
 [data-room-custom] [data-room-title] {

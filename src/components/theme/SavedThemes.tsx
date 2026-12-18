@@ -91,14 +91,20 @@ export function SaveToMyThemes({
     draft,
     roomCode,
     onSaved,
+    startNaming = false,
+    onCancel,
 }: {
     draft: CustomDraft;
     roomCode?: string;
     onSaved?: (theme: SavedThemeView) => void;
+    /** Opens on the name field (the full-screen editor's toolbar has the button). */
+    startNaming?: boolean;
+    /** The name field's cancel, when the caller holds the button. */
+    onCancel?: () => void;
 }) {
     const { t, tError } = useI18n();
     const ct = t.customTheme;
-    const [naming, setNaming] = useState(false);
+    const [naming, setNaming] = useState(startNaming);
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -153,7 +159,14 @@ export function SaveToMyThemes({
                     <button type="button" onClick={save} disabled={busy} className="btn-primary shrink-0 px-3 py-2 text-sm">
                         {busy ? '…' : ct.saveConfirm}
                     </button>
-                    <button type="button" onClick={() => setNaming(false)} disabled={busy} className="btn-ghost shrink-0 px-2.5 py-2 text-sm">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setNaming(false);
+                            onCancel?.();
+                        }}
+                        disabled={busy}
+                        className="btn-ghost shrink-0 px-2.5 py-2 text-sm">
                         {ct.cancel}
                     </button>
                 </div>

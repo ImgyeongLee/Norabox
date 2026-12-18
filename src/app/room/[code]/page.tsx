@@ -6,7 +6,8 @@ import { RoomClient } from '@/components/room/RoomClient';
 import { ThemeBackdrop } from '@/components/room/ThemeBackdrop';
 import { getCurrentUser } from '@/lib/auth';
 import { getI18n } from '@/i18n/server';
-import { customPalette, customThemeVars, parseCustomTheme, wallpaperStyle } from '@/lib/custom-theme';
+import { Wallpaper } from '@/components/theme/Wallpaper';
+import { customPalette, customThemeVars, parseCustomTheme } from '@/lib/custom-theme';
 import { shownTheme, themeOptions } from '@/lib/limited-themes';
 import { SKIN_FONTS } from '@/lib/skin-fonts';
 import { prisma } from '@/lib/prisma';
@@ -80,7 +81,7 @@ export default async function RoomPage(props: PageProps<'/room/[code]'>) {
             <>
                 <style data-own-theme="">{`${paletteCss(customPalette(custom))}:root{${vars}}`}</style>
                 {/* The owner's wallpaper, behind everything; with none, the theme's colors alone. */}
-                {imageUrl && <div aria-hidden className="room-wallpaper" style={wallpaperStyle(imageUrl, custom.wallpaper)} />}
+                {imageUrl && <Wallpaper imageUrl={imageUrl} wallpaper={custom.wallpaper} />}
                 <div data-room-custom="">
                     <RoomClient
                         code={room.code}

@@ -2,14 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { LuArrowLeft, LuImagePlus } from 'react-icons/lu';
+import { LuArrowLeft } from 'react-icons/lu';
 import { Icon } from '@/components/icons';
 import { rememberMadeRoom } from '@/components/home/MyRoomsCard';
 import { RoomPreview } from '@/components/home/RoomPreview';
 import type { ImportingPlaylist } from '@/components/home/RoomForms';
-import { CustomThemeEditor, PhonePreview, saveRoomTheme, type CustomDraft } from '@/components/theme/CustomThemeEditor';
+import { PhonePreview, saveRoomTheme, type CustomDraft } from '@/components/theme/CustomThemeEditor';
 import { CustomRoomPreview } from '@/components/theme/CustomRoomPreview';
-import { savedImage, SavedThemeList, SaveToMyThemes, useSavedThemes } from '@/components/theme/SavedThemes';
+import { FullThemeEditor } from '@/components/theme/FullThemeEditor';
+import { savedImage, SavedThemeList, useSavedThemes } from '@/components/theme/SavedThemes';
 import {
     CustomThemeCard,
     PresetCard,
@@ -35,8 +36,8 @@ export type { CustomAccess };
  * A theme with variants (Black & white / White & black) has one card, and while it is chosen a
  * switch between the variants shows (THEME_VARIANT_OF).
  *
- * Above the themes, "Customize my room theme" opens the custom theme editor in place of the list
- * (members with a confirmed email; others see how to get there). A custom room is created with its
+ * Above the themes, "Customize my room theme" opens the full-screen theme editor (FullThemeEditor;
+ * members with a confirmed email; others see how to get there). A custom room is created with its
  * colors, then its wallpaper is uploaded; if that upload fails the room still exists, and the
  * button tries the upload again.
  */
@@ -67,8 +68,8 @@ export function ThemeStep({
     /** One of the member's saved themes, picked from "My themes" (instead of a ready-made or custom one). */
     const [savedPick, setSavedPick] = useState<SavedThemeView | null>(null);
     const [saved, setSaved] = useSavedThemes(customAccess === 'ok');
-    /** Desktop: the theme list, or the custom theme editor in its place. */
-    const [panel, setPanel] = useState<'list' | 'custom'>('list');
+    /** The full-screen custom theme editor is open. */
+    const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState<CustomDraft>({ theme: DEFAULT_CUSTOM_THEME, image: null });
     /** The room's code once it exists but its wallpaper upload failed. */
     const [created, setCreated] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function ThemeStep({
         if (customAccess !== 'ok') return;
         setUseCustom(true);
         setSavedPick(null);
-        setPanel('custom');
+        setEditing(true);
     }
 
     async function create() {
@@ -161,11 +162,20 @@ export function ThemeStep({
         </>
     );
 
-    const editor = (
-        <div className="space-y-4">
-            <CustomThemeEditor draft={draft} onChange={setDraft} uploadsAvailable={uploadsAvailable} />
-            <SaveToMyThemes draft={draft} onSaved={(theme) => setSaved((list) => [theme, ...(list ?? [])])} />
-        </div>
+    const editor = editing && (
+        <FullThemeEditor
+            code={name}
+            draft={draft}
+            onChange={setDraft}
+            uploadsAvailable={uploadsAvailable}
+            onClose={() => setEditing(false)}
+            saveMine={{ onSaved: (theme) => setSaved((list) => [theme, ...(list ?? [])]) }}
+            actions={
+                <button type="button" onClick={() => setEditing(false)} className="btn-primary whitespace-nowrap px-4 py-2 text-sm">
+                    {ct.studioDone}
+                </button>
+            }
+        />
     );
 
     const variantSwitch = <VariantSwitch themes={themes} chosen={chosenPreset} onPick={setTheme} />;
@@ -221,7 +231,7 @@ export function ThemeStep({
                 </div>
 
                 {/* Phones and tablets: the custom card, a sideways-scrolling row of themes (limited
-                    first), then the custom editor or the chosen theme's description. */}
+                    first), then the chosen theme's description. */}
                 <div className="space-y-3 lg:hidden">
                     {customCard}
                     <p className="text-center text-xs text-lime/60">{ct.orPick}</p>
@@ -230,11 +240,9 @@ export function ThemeStep({
                             <PresetCard key={o.id} option={o} chosen={chosenPreset} layout="chip" onPick={pickPreset} />
                         ))}
                     </div>
-                    {useCustom ? (
-                        <div className="card p-4">{editor}</div>
-                    ) : savedPick ? (
+                    {startCustom ? (
                         <div className="card px-4 py-3">
-                            <p className="font-extrabold">{savedPick.name}</p>
+                            <p className="font-extrabold">{chosenName}</p>
                         </div>
                     ) : (
                         <div className="card space-y-0.5 px-4 py-3">
@@ -255,42 +263,15 @@ export function ThemeStep({
                     </div>
                 </div>
 
-                {/* Desktop: the theme cards (or the custom editor) beside the preview. */}
+                {/* Desktop: the theme cards beside the preview. */}
                 <div className="card hidden space-y-4 p-5 lg:block">
-                    {panel === 'custom' && useCustom ? (
-                        <>
-                            <div className="flex items-center justify-between gap-2">
-                                <button type="button" onClick={() => setPanel('list')} className="btn-ghost -ml-3 px-3">
-                                    <Icon as={LuArrowLeft} className="size-4" />
-                                    {ct.back}
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setDraft({ theme: DEFAULT_CUSTOM_THEME, image: draft.image })}
-                                    className="btn-ghost px-3">
-                                    {ct.reset}
-                                </button>
-                            </div>
-                            <div>
-                                <h2 className="flex items-center gap-2 text-xl font-extrabold">
-                                    <Icon as={LuImagePlus} className="size-5 text-moss" />
-                                    {ct.title}
-                                </h2>
-                                <p className="mt-1 text-sm text-lime/70">{ct.lead}</p>
-                            </div>
-                            {editor}
-                        </>
-                    ) : (
-                        <>
-                            {customCard}
-                            <div className="flex items-center gap-2 text-xs text-lime/70">
-                                <span className="h-px flex-1 bg-leaf/45" />
-                                {ct.orPick}
-                                <span className="h-px flex-1 bg-leaf/45" />
-                            </div>
-                            <PresetList themes={themes} chosen={chosenPreset} onPick={pickPreset} />
-                        </>
-                    )}
+                    {customCard}
+                    <div className="flex items-center gap-2 text-xs text-lime/70">
+                        <span className="h-px flex-1 bg-leaf/45" />
+                        {ct.orPick}
+                        <span className="h-px flex-1 bg-leaf/45" />
+                    </div>
+                    <PresetList themes={themes} chosen={chosenPreset} onPick={pickPreset} />
                     <div className="space-y-2 border-t border-leaf/45 pt-4">
                         {createButton}
                         {error && <p className="field-error text-center">{error}</p>}
@@ -298,6 +279,7 @@ export function ThemeStep({
                     </div>
                 </div>
             </div>
+            {editor}
         </section>
     );
 }
