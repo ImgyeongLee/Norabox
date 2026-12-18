@@ -32,7 +32,7 @@ type Props = {
 type Mode = 'search' | 'link';
 
 // YouTube's daily quota resets at midnight Pacific Time. After it runs out, this
-// browser starts in link mode for the rest of that (Pacific) day.
+// browser keeps to link mode for the rest of that (Pacific) day.
 const QUOTA_KEY = 'norabox:searchQuotaDay';
 const pacificDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
 
@@ -51,8 +51,8 @@ function rememberQuotaHit() {
 }
 
 /**
- * Add songs from YouTube: search (uses the API's daily search quota) or paste a
- * link ("link-only mode", no quota). Switches to link mode when search runs out.
+ * Add songs from YouTube: paste a link (the default, no quota) or search (uses the
+ * API's daily search quota). Switches back to link mode when search runs out.
  * Only rendered after a room is joined, so reading localStorage on first render is safe.
  */
 export function VideoSearch({
@@ -65,8 +65,10 @@ export function VideoSearch({
   searchAvailable = true,
 }: Props) {
   const { t, tError } = useI18n();
-  const [quotaHit, setQuotaHit] = useState(quotaHitToday);
-  const [mode, setMode] = useState<Mode>(() => (searchAvailable && !quotaHitToday() ? 'search' : 'link'));
+  /** Shows the "search ran out today" note: set once someone tries search after the quota ran out. */
+  const [quotaHit, setQuotaHit] = useState(false);
+  // Link mode is the default: it never touches the search quota. Search is one tab away.
+  const [mode, setMode] = useState<Mode>('link');
   const [query, setQuery] = useState('');
   const [link, setLink] = useState('');
   const [results, setResults] = useState<Video[] | null>(null);
@@ -80,6 +82,8 @@ export function VideoSearch({
   const [addingAll, setAddingAll] = useState(false);
 
   function switchMode(next: Mode) {
+    // Search already ran out today: stay on links and say why.
+    if (next === 'search' && quotaHitToday()) return setQuotaHit(true);
     setMode(next);
     setResults(null);
     setError(null);
@@ -179,8 +183,8 @@ export function VideoSearch({
   }
 
   const modes: { id: Mode; label: string; icon: typeof LuSearch }[] = [
-    { id: 'search', label: t.search.modeSearch, icon: LuSearch },
     { id: 'link', label: t.search.modeLink, icon: LuLink },
+    { id: 'search', label: t.search.modeSearch, icon: LuSearch },
   ];
 
   return (

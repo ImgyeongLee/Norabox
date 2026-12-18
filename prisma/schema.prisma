@@ -10,38 +10,39 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(cuid())
-  username     String    @unique
-  email        String    @unique
-  passwordHash String
+  id                        String    @id @default(cuid())
+  username                  String    @unique
+  email                     String    @unique
+  passwordHash              String
   // "active" | "deleted". Deleting an account now removes the row; "deleted" only remains
   // on older accounts, whose posts show the author as "Deleted user".
-  status       String    @default("active")
+  status                    String    @default("active")
   // Set when the user has a profile image; the image itself lives in S3 at
   // images/avatars/<id> (see src/lib/storage.ts).
-  avatarMime   String?
+  avatarMime                String?
   // Wrong passwords in a row; a correct one resets it. At MAX_LOGIN_ATTEMPTS the account
   // is locked (lockedAt set) until the site admin unlocks it (see README).
-  failedLogins Int       @default(0)
-  lockedAt     DateTime?
+  failedLogins              Int       @default(0)
+  lockedAt                  DateTime?
   // Set when the user opens the link in the verification email (or resets their password by
   // email, which proves the same thing). Accounts made before email verification start as null.
-  emailVerifiedAt   DateTime?
+  emailVerifiedAt           DateTime?
   // When the last verification / password-reset email was sent: a short cooldown between sends
   // keeps one person from using up the daily email quota (see src/lib/email-flows.ts).
-  verifyEmailSentAt DateTime?
-  resetEmailSentAt  DateTime?
+  verifyEmailSentAt         DateTime?
+  resetEmailSentAt          DateTime?
   // New sign-ups can't log in until they confirm their email. Accounts made before that rule
   // (false) can, but until they confirm it they make at most one playlist a day, tracked by the
   // time below (see src/lib/unverified-limits.ts).
   emailVerificationRequired Boolean   @default(false)
   lastPlaylistCreatedAt     DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
-  posts Post[]
-  rooms Room[]
-  likes PostLike[]
+  posts       Post[]
+  rooms       Room[]
+  likes       PostLike[]
+  savedThemes SavedTheme[]
 }
 
 model Room {
@@ -59,6 +60,11 @@ model Room {
   loopMode          String   @default("none")
   // Color theme chosen by the owner at creation: "default" | "mono" | "starry".
   theme             String   @default("default")
+  // The owner's own theme (src/lib/custom-theme.ts): card, accent and text colors plus card
+  // opacity. While set it replaces `theme`, which is kept for when it is turned off.
+  customTheme       Json?
+  // Key of the custom theme's wallpaper image in Cloudflare R2 (src/lib/r2.ts).
+  background        String?
   // Closed by the admin: nobody new can join. Only the admin, DJs and the people who were
   // in the room when it was closed (`allowedIdentities`, "u:<userId>" / "c:<clientId>") get in.
   locked            Boolean  @default(false)
@@ -94,6 +100,21 @@ model PlaylistItem {
   createdAt   DateTime @default(now())
 
   @@index([roomId, position])
+}
+
+// A custom room theme a member saved to use again (at most MAX_SAVED_THEMES each). Its wallpaper is
+// its own copy in R2 (src/lib/r2.ts), separate from any room's: deleting one never touches the other.
+model SavedTheme {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  // Same shape as Room.customTheme (src/lib/custom-theme.ts).
+  theme      Json
+  background String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 // Members promoted to DJ. `identity` is "u:<userId>" for signed-in users,

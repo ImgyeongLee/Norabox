@@ -42,6 +42,8 @@ export type RoomSnapshot = {
   loopMode: LoopMode;
   /** Closed by the admin: nobody new can join. */
   locked: boolean;
+  /** Changes when the admin changes the room's theme: the page then reloads it. */
+  themeRev: number;
   items: PlaylistEntry[];
   playback: Playback;
   members: MemberView[];
@@ -77,6 +79,8 @@ export interface ClientToServerEvents {
   /** Hides every song except the selected one, or shows them all. */
   "playlist:hideAll": (p: { hidden: boolean }, ack?: Ack) => void;
   "room:lock": (p: { locked: boolean }, ack?: Ack) => void;
+  /** Admin-only: tells everyone in the room that its theme changed. */
+  "room:theme": (ack?: Ack) => void;
   "member:setRole": (p: { memberId: string; role: "dj" | "listener" }, ack?: Ack) => void;
 }
 

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { MyRoomsCard } from '@/components/home/MyRoomsCard';
 import { CreateRoomForm, JoinRoomForm, type ImportingPlaylist } from '@/components/home/RoomForms';
-import { ThemeStep } from '@/components/home/ThemeStep';
+import { ThemeStep, type CustomAccess } from '@/components/home/ThemeStep';
 import { useI18n } from '@/i18n/client';
 import type { ThemeOption } from '@/lib/limited-themes';
 import type { OwnRoom } from '@/lib/rooms';
@@ -20,6 +20,8 @@ export function HomeStart({
     importing,
     themes,
     ownRooms,
+    customAccess,
+    uploadsAvailable,
 }: {
     hero: React.ReactNode;
     after: React.ReactNode;
@@ -27,6 +29,8 @@ export function HomeStart({
     themes: ThemeOption[];
     /** The signed-in member's open rooms, found with the page. */
     ownRooms: OwnRoom[];
+    customAccess: CustomAccess;
+    uploadsAvailable: boolean;
 }) {
     const { t } = useI18n();
     /** The name that passed step 1 while on step 2, else null. */
@@ -40,6 +44,8 @@ export function HomeStart({
                 name={themeStepFor}
                 themes={themes}
                 importing={importing}
+                customAccess={customAccess}
+                uploadsAvailable={uploadsAvailable}
                 onBack={(error) => {
                     setReturned({ name: themeStepFor, error: error ?? null });
                     setThemeStepFor(null);

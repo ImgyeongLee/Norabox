@@ -8,6 +8,7 @@ import { themeOptions } from '@/lib/limited-themes';
 import { liveRoomsOwnedBy } from '@/lib/rooms';
 import { canViewPost } from '@/lib/post-access';
 import { prisma } from '@/lib/prisma';
+import { r2Configured } from '@/lib/r2';
 import { isPlainTheme, PLAIN_THEME_COOKIE } from '@/lib/site-theme';
 
 /** The forum post named by `?import=<postId>` (from a post's Import button), if it exists. */
@@ -54,6 +55,8 @@ export default async function Home(props: PageProps<'/'>) {
         importing={importing}
         themes={themeOptions()}
         ownRooms={ownRooms}
+        customAccess={!user ? 'guest' : user.emailVerified ? 'ok' : 'unverified'}
+        uploadsAvailable={r2Configured()}
         hero={
           <div className="pt-2">
             <p className="mb-3 inline-block rounded-full border border-moss/40 bg-fern/40 px-3 py-1 text-xs font-medium uppercase tracking-wider text-moss">

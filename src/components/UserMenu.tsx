@@ -73,6 +73,13 @@ export function UserMenu({ username, avatarUrl }: { username: string; avatarUrl:
                         className="block rounded-lg px-3 py-2 text-sm hover:bg-fern">
                         {t.nav.liked}
                     </Link>
+                    <Link
+                        href="/themes"
+                        role="menuitem"
+                        onClick={() => setOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm hover:bg-fern sm:hidden">
+                        {t.nav.myThemes}
+                    </Link>
                     <button
                         role="menuitem"
                         onClick={logout}

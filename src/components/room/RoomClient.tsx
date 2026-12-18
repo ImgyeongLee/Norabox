@@ -2,8 +2,8 @@
 
 import Link from '@/components/AppLink';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { LuEye, LuEyeOff, LuListPlus, LuLock } from 'react-icons/lu';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { LuEye, LuEyeOff, LuListPlus, LuLock, LuPanelRightClose, LuPanelRightOpen } from 'react-icons/lu';
 import { Avatar } from '@/components/Avatar';
 import { CopyButton } from '@/components/CopyButton';
 import { Icon } from '@/components/icons';
@@ -17,12 +17,18 @@ import { SaveToPlaylist } from '@/components/room/SaveToPlaylist';
 import { SyncedPlayer } from '@/components/room/SyncedPlayer';
 import { useRoom, type ConnectionStatus } from '@/components/room/useRoom';
 import { MotionToggle } from '@/components/room/MotionToggle';
+import { RoomThemeDialog } from '@/components/room/RoomThemeDialog';
+import { SettingsPanel } from '@/components/room/SettingsPanel';
+import type { CustomAccess } from '@/components/theme/ThemePicker';
 import { VideoHud } from '@/components/room/VideoHud';
 import { VolumePanel } from '@/components/room/VolumePanel';
 import { useI18n } from '@/i18n/client';
 import { forgetJoin, getJoinedName, getNickname, rememberJoin, setNickname } from '@/lib/client-identity';
 import { formatDuration } from '@/lib/format';
 import { MAX_POST_TRACKS, MAX_ROOM_ITEMS } from '@/lib/limits';
+import { DEFAULT_FOLDED, FOLDED_SIZE, type CustomTheme, type FoldedPosition } from '@/lib/custom-theme';
+import type { ThemeOption } from '@/lib/limited-themes';
+import type { RoomTheme } from '@/lib/room-themes';
 import { canControl as canControlRole, type AckResult } from '@/lib/room-types';
 import type { RoomSong, Video } from '@/lib/validation';
 
@@ -35,13 +41,32 @@ type Props = {
     motion: 'on' | 'off' | null;
     /** The cyberpunk skin's heads-up details: system label, video HUD, playlist total. */
     hud?: boolean;
+    /** The room's own theme, for its admin's theme editor; null while it uses a ready-made one. */
+    customTheme: { theme: CustomTheme; imageUrl: string | null } | null;
+    /** The room's ready-made theme (shown while it has no custom theme). */
+    preset: RoomTheme;
+    /** The ready-made themes on offer now, for the admin's theme picker. */
+    themes: ThemeOption[];
+    /** Whether this visitor may make a custom theme (a member with a confirmed email). */
+    customAccess: CustomAccess;
+    /** Whether wallpaper uploads are set up (R2). */
+    uploadsAvailable: boolean;
 };
+
+/** The room's admin edits its theme in a dialog; these are what it needs. */
+type ThemeEditing = Pick<Props, 'customTheme' | 'preset' | 'themes' | 'customAccess' | 'uploadsAvailable'>;
+
+/** Where the folded room's player card sits (the room's custom theme picks; globals.css sizes it). */
+const COMPACT_POS_CLASS: Record<FoldedPosition, string> = { left: 'mr-auto', center: 'mx-auto', right: 'ml-auto' };
 
 const VOLUME_KEY = 'norabox:volume';
 const MUTED_KEY = 'norabox:muted';
-type Tab = 'playlist' | 'search' | 'library' | 'people';
-const TAB_IDS: Tab[] = ['playlist', 'search', 'library', 'people'];
+type Tab = 'playlist' | 'search' | 'library' | 'settings';
+const TAB_IDS: Tab[] = ['playlist', 'search', 'library', 'settings'];
 const tabKey = (code: string) => `norabox:tab:${code.toLowerCase()}`;
+/** "0" when this browser folded the room's side panel away. */
+const panelKey = (code: string) => `norabox:panel:${code.toLowerCase()}`;
+
 
 function readStoredVolume() {
     try {
@@ -66,7 +91,7 @@ function writeStored(storage: 'local' | 'session', key: string, value: string) {
     } catch {}
 }
 
-export function RoomClient({ code, user, searchAvailable, motion, hud = false }: Props) {
+export function RoomClient({ code, user, searchAvailable, motion, hud = false, ...themeEditing }: Props) {
     // `name` stays null until the visitor presses Join (that click also unlocks audio).
     // After a refresh, the name this tab joined with is restored and we rejoin directly.
     const rejoinName = useSyncExternalStore(noopSubscribe, () => getJoinedName(code), () => null);
@@ -108,6 +133,7 @@ export function RoomClient({ code, user, searchAvailable, motion, hud = false }:
             searchAvailable={searchAvailable}
             motion={motion}
             hud={hud}
+            themeEditing={themeEditing}
         />
     );
 }
@@ -263,6 +289,7 @@ function RoomView({
     searchAvailable,
     motion,
     hud,
+    themeEditing,
 }: {
     code: string;
     room: RoomReady;
@@ -270,6 +297,7 @@ function RoomView({
     searchAvailable: boolean;
     motion: Props['motion'];
     hud: boolean;
+    themeEditing: ThemeEditing;
 }) {
     const router = useRouter();
     const { t, tError } = useI18n();
@@ -283,7 +311,9 @@ function RoomView({
     // RoomView only renders after the socket joins, so it never runs on the server
     // and can read browser storage directly to restore the state from before a refresh.
     const [tab, setTabState] = useState<Tab>(() => {
-        const saved = readStored('session', tabKey(code)) as Tab | null;
+        const raw = readStored('session', tabKey(code));
+        // "people" was the settings tab's name before it held the room's settings.
+        const saved = (raw === 'people' ? 'settings' : raw) as Tab | null;
         return saved && TAB_IDS.includes(saved) ? saved : 'playlist';
     });
     const [toast, setToast] = useState<string | null>(null);
@@ -291,6 +321,24 @@ function RoomView({
     const [savingMany, setSavingMany] = useState(false);
     const [personal, setPersonal] = useState(readStoredVolume);
     const [muted, setMutedState] = useState(() => readStored('local', MUTED_KEY) === '1');
+    // The side panel (playlist, songs, people) is open unless this browser folded it away here.
+    const [panelOpen, setPanelOpenState] = useState(() => readStored('local', panelKey(code)) !== '0');
+    // The folded player's place and size: the room's custom theme sets them.
+    const folded = themeEditing.customTheme?.theme.folded ?? DEFAULT_FOLDED;
+    const [editingTheme, setEditingTheme] = useState(false);
+
+    function setPanelOpen(open: boolean) {
+        setPanelOpenState(open);
+        writeStored('local', panelKey(code), open ? '1' : '0');
+    }
+
+    // The admin changed the theme: reload the page's theme (the room stays connected).
+    const seenThemeRev = useRef(snapshot.themeRev);
+    useEffect(() => {
+        if (snapshot.themeRev === seenThemeRev.current) return;
+        seenThemeRev.current = snapshot.themeRev;
+        router.refresh();
+    }, [snapshot.themeRev, router]);
 
     function setTab(t: Tab) {
         setTabState(t);
@@ -364,18 +412,32 @@ function RoomView({
     }
 
     const inviteLink = () => `${window.location.origin}/room/${code}`;
+    const volumeProps = {
+        personal,
+        muted,
+        onPersonal: changePersonal,
+        onToggleMute: () => setMuted(!muted),
+        master: snapshot.masterVolume,
+        isAdmin,
+        onMaster: (v: number) => run('room:masterVolume', { volume: v }),
+    };
     const TABS: { id: Tab; label: string }[] = [
         { id: 'playlist', label: t.room.tabs.playlist(snapshot.items.length) },
         { id: 'search', label: t.room.tabs.search },
         { id: 'library', label: t.room.tabs.library },
-        { id: 'people', label: t.room.tabs.people(snapshot.members.length) },
+        { id: 'settings', label: t.room.tabs.settings },
     ];
 
     return (
         <div className="mx-auto max-w-6xl px-4 py-6">
             {/* Room header */}
             {/* data-room-*: hooks for room skins (globals.css). */}
-            <div data-room-header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+            {/* data-folded: skins that line the header up with the two columns drop that while the
+                side panel is folded away (globals.css). */}
+            <div
+                data-room-header
+                data-folded={panelOpen ? undefined : ''}
+                className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
                 <div data-room-title className="min-w-0">
                     {hud && (
                         <p aria-hidden className="cyber-sys-label">
@@ -406,16 +468,32 @@ function RoomView({
                         className="btn-primary flex-1 sm:flex-none"
                     />
                     <CopyButton text={inviteLink} label={t.room.copyLink} className="btn-secondary flex-1 sm:flex-none" />
+                    {!panelOpen && (
+                        <button
+                            type="button"
+                            onClick={() => setPanelOpen(true)}
+                            title={t.room.panelShow}
+                            aria-label={t.room.panelShow}
+                            className="btn-secondary px-3">
+                            <Icon as={LuPanelRightOpen} className="size-4" />
+                            <span className="hidden sm:inline">{t.room.panelShow}</span>
+                        </button>
+                    )}
                     <button type="button" onClick={leave} className="btn-ghost">
                         {t.room.leave}
                     </button>
                 </div>
             </div>
 
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+            {/* With the side panel folded away, the player sits alone in the middle as one compact card
+                (video, controls and volume) sized to fit the screen's height. The player keeps its
+                place in the tree either way, so folding doesn't reload the video. */}
+            <div className={`grid gap-5 ${panelOpen ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : ''}`}>
                 {/* Player column */}
-                <div className="space-y-5">
-                    <div className="card space-y-5 p-3 sm:p-5">
+                <div
+                    className={panelOpen ? 'space-y-5' : `room-compact w-full ${COMPACT_POS_CLASS[folded.position]}`}
+                    style={panelOpen ? undefined : ({ '--fold-scale': FOLDED_SIZE[folded.size].scale } as React.CSSProperties)}>
+                    <div className={`card ${panelOpen ? 'space-y-5 p-3 sm:p-5' : 'space-y-3 p-3 sm:p-4'}`}>
                         <div className="relative">
                             <SyncedPlayer
                                 videoId={current?.videoId ?? null}
@@ -445,26 +523,31 @@ function RoomView({
                                 hasItems={snapshot.items.length > 0}
                                 positionOf={positionOf}
                                 act={run}
+                                compact={!panelOpen}
                             />
                         </div>
+                        {!panelOpen && (
+                            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-leaf/25 px-1 pt-3 sm:px-0">
+                                <div className="min-w-0 flex-1 basis-80">
+                                    <VolumePanel compact {...volumeProps} />
+                                </div>
+                                {motion && <MotionToggle on={motion === 'on'} compact />}
+                            </div>
+                        )}
                     </div>
-                    <div className="card p-4 sm:p-5">
-                        <VolumePanel
-                            personal={personal}
-                            muted={muted}
-                            onPersonal={changePersonal}
-                            onToggleMute={() => setMuted(!muted)}
-                            master={snapshot.masterVolume}
-                            isAdmin={isAdmin}
-                            onMaster={(v) => run('room:masterVolume', { volume: v })}
-                        />
-                        {motion && <MotionToggle on={motion === 'on'} />}
-                    </div>
+                    {panelOpen && (
+                        <div className="card p-4 sm:p-5">
+                            <VolumePanel {...volumeProps} />
+                            {motion && <MotionToggle on={motion === 'on'} />}
+                        </div>
+                    )}
                 </div>
 
                 {/* Side panel */}
+                {panelOpen && (
                 <div className="card flex min-h-[24rem] flex-col p-3 sm:p-4 lg:max-h-[calc(100vh-10rem)] lg:sticky lg:top-20">
-                    <div role="tablist" className="mb-3 grid grid-cols-4 gap-1 rounded-xl bg-pine/60 p-1">
+                    <div className="mb-3 flex items-center gap-1.5">
+                    <div role="tablist" className="grid flex-1 grid-cols-4 gap-1 rounded-xl bg-pine/60 p-1">
                         {TABS.map((t) => (
                             <button
                                 key={t.id}
@@ -477,6 +560,15 @@ function RoomView({
                                 {t.label}
                             </button>
                         ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setPanelOpen(false)}
+                        title={t.room.panelHide}
+                        aria-label={t.room.panelHide}
+                        className="icon-btn size-9 shrink-0">
+                        <Icon as={LuPanelRightClose} className="size-4" />
+                    </button>
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-1">
                         {tab === 'playlist' && savingMany && (
@@ -554,19 +646,48 @@ function RoomView({
                                 onMessage={setToast}
                             />
                         )}
-                        {tab === 'people' && (
-                            <MembersPanel
-                                members={snapshot.members}
-                                meId={memberId}
+                        {tab === 'settings' && (
+                            <SettingsPanel
                                 isAdmin={isAdmin}
-                                setRole={(id, r) => run('member:setRole', { memberId: id, role: r })}
                                 locked={snapshot.locked}
                                 setLocked={(locked) => run('room:lock', { locked })}
+                                preset={themeEditing.preset}
+                                custom={themeEditing.customTheme}
+                                onEditTheme={() => setEditingTheme(true)}
+                                memberCount={snapshot.members.length}
+                                members={
+                                    <MembersPanel
+                                        members={snapshot.members}
+                                        meId={memberId}
+                                        isAdmin={isAdmin}
+                                        setRole={(id, r) => run('member:setRole', { memberId: id, role: r })}
+                                    />
+                                }
                             />
                         )}
                     </div>
                 </div>
+                )}
             </div>
+
+            {editingTheme && (
+                <RoomThemeDialog
+                    code={code}
+                    current={themeEditing.customTheme}
+                    preset={themeEditing.preset}
+                    themes={themeEditing.themes}
+                    customAccess={themeEditing.customAccess}
+                    uploadsAvailable={themeEditing.uploadsAvailable}
+                    onClose={() => setEditingTheme(false)}
+                    onSaved={(message) => {
+                        setEditingTheme(false);
+                        setToast(message);
+                        // Everyone else reloads it when the room tells them (themeRev); this page right away.
+                        run('room:theme');
+                        router.refresh();
+                    }}
+                />
+            )}
 
             {toast && (
                 <div

@@ -13,7 +13,7 @@ export const terms = {
 1. "서비스"란 이용자들이 YouTube 영상을 방을 만듦으로써 원하는 사람과 함께 동시에 시청할 수 있으며 관련 편의 기능을 이용할 수 있도록 운영자가 제공하는 웹사이트 및 관련 기능을 말합니다.
 2. "이용자"란 이 약관에 따라 서비스를 이용하는 모든 사람을 말합니다.
 3. "회원"이란 이메일 주소로 가입하여 계정을 보유한 이용자를 말합니다.
-4. "게시물"이란 이용자가 서비스에 올린 글, 방 이름, 재생목록, 링크 등 일체의 정보를 말합니다.
+4. "게시물"이란 이용자가 서비스에 올린 글, 방 이름, 재생목록, 링크, 이미지(프로필 사진, 방 배경화면, 내 테마의 이미지) 등 일체의 정보를 말합니다.
 
 ## 제3조 (약관의 효력 및 변경)
 1. 이 약관은 서비스 화면에 게시함으로써 효력이 발생하며, 이용자가 서비스를 이용하면 이 약관에 동의한 것으로 봅니다.
@@ -23,7 +23,7 @@ export const terms = {
 
 ## 제4조 (서비스의 성격)
 1. 서비스는 운영자 개인이 비영리 목적으로 운영하는 프로젝트이며, 이용료를 받지 않습니다.
-2. 서비스는 이용자 간 YouTube 영상 동시 시청, 방 생성 등의 기능을 제공합니다.
+2. 서비스는 이용자 간 YouTube 영상 동시 시청, 방 생성, 방 테마 꾸미기 등의 기능을 제공합니다.
 3. 운영자는 서비스의 전부 또는 일부를 언제든지 변경, 일시 중단 또는 종료할 수 있습니다. 서비스를 종료할 때는 가능한 한 사전에 서비스 내에 공지합니다.
 4. 서버 점검, 장애, 외부 서비스(YouTube 등)의 정책 변경 등으로 서비스가 예고 없이 중단될 수 있습니다.
 
@@ -39,7 +39,7 @@ export const terms = {
 ## 제7조 (회원 탈퇴 및 데이터 삭제)
 1. 회원은 언제든지 서비스 내 기능을 통해 탈퇴할 수 있습니다.
 2. 탈퇴하면 해당 회원의 계정과 이메일 주소, 게시물 등 관련 데이터를 즉시 삭제하며, 삭제된 데이터는 복구할 수 없습니다.
-3. 다만 방 이름과 방의 재생목록은 해당 방이 삭제될 때 함께 삭제됩니다.
+3. 다만 방 이름과 방의 재생목록, 방 배경화면은 해당 방이 삭제될 때 함께 삭제됩니다.
 4. 관련 법령에 따라 보관 의무가 있는 정보는 해당 법령이 정한 기간 동안 보관할 수 있습니다.
 
 ## 제8조 (개인정보 보호)
@@ -62,6 +62,7 @@ export const terms = {
 1. 게시물에 대한 권리와 책임은 게시한 이용자에게 있습니다.
 2. 운영자는 게시물이 이 약관이나 법령을 위반한다고 판단하는 경우 사전 통지 없이 삭제하거나 비공개 처리할 수 있습니다.
 3. 운영자는 이용자의 게시물을 서비스 제공 목적 외에 사용하지 않습니다.
+4. 방 배경화면은 그 방에 들어온 모든 사람에게 보입니다. 이용자는 올리는 이미지에 대해 필요한 권리를 가지고 있어야 하며, 다른 사람의 얼굴이나 개인정보가 담긴 이미지는 그 사람의 동의 없이 올려서는 안 됩니다.
 
 ## 제11조 (YouTube 콘텐츠)
 1. 서비스는 YouTube API 서비스를 이용하여 영상을 재생합니다. 이용자는 서비스를 이용함으로써 [YouTube 서비스 약관](https://www.youtube.com/t/terms)에도 동의하게 됩니다.
@@ -91,7 +92,7 @@ export const terms = {
 서비스 및 이 약관에 관한 문의는 [imgyeonglee@gmail.com](mailto:imgyeonglee@gmail.com)로 해 주세요.
 
 ## 부칙
-이 약관은 KST 2026년 11월 6일부터 시행합니다.
+이 약관은 KST 2026년 12월 24일부터 시행합니다.
 `,
     en: `# Terms of Service
 
@@ -102,7 +103,7 @@ These Terms set out the conditions and procedures for using Norabox (the "Servic
 1. "Service" means the website and related features the Operator provides so that users can create rooms to watch YouTube videos at the same time with the people they choose, and use related convenience features.
 2. "User" means anyone who uses the Service under these Terms.
 3. "Member" means a user who has signed up with an email address and holds an account.
-4. "Content" means any information a user puts on the Service, including posts, room names, playlists and links.
+4. "Content" means any information a user puts on the Service, including posts, room names, playlists, links and images (profile images, room wallpapers and saved theme images).
 
 ## Article 3 (Effect and Changes of These Terms)
 1. These Terms take effect when posted on the Service. By using the Service, users are deemed to agree to them.
@@ -112,7 +113,7 @@ These Terms set out the conditions and procedures for using Norabox (the "Servic
 
 ## Article 4 (Nature of the Service)
 1. The Service is a non-profit project run by the Operator as an individual, and is free of charge.
-2. The Service provides features such as watching YouTube videos together at the same time and creating rooms.
+2. The Service provides features such as watching YouTube videos together at the same time, creating rooms and decorating room themes.
 3. The Operator may change, suspend or end all or part of the Service at any time. Before ending the Service, the Operator will announce it on the Service in advance where possible.
 4. The Service may be interrupted without notice due to maintenance, outages, or policy changes of external services such as YouTube.
 
@@ -128,7 +129,7 @@ Children under 14 may not sign up as members.
 ## Article 7 (Account Deletion and Data Removal)
 1. Members may delete their account at any time using the Service's features.
 2. When a member deletes their account, the account, email address, content and other related data are removed immediately and can't be recovered.
-3. However, room names and room playlists are removed when the room is deleted.
+3. However, room names, room playlists and room wallpapers are removed when the room is deleted.
 4. Information that must be kept by law may be kept for the period the law requires.
 
 ## Article 8 (Privacy)
@@ -151,6 +152,7 @@ Users must not:
 1. Rights to and responsibility for content belong to the user who posted it.
 2. The Operator may remove or hide content without prior notice if it judges that the content violates these Terms or the law.
 3. The Operator does not use users' content for any purpose other than providing the Service.
+4. A room's wallpaper is shown to everyone who enters the room. Users must hold the rights needed for the images they upload, and must not upload images showing another person's face or personal information without that person's consent.
 
 ## Article 11 (YouTube Content)
 1. The Service plays videos using the YouTube API Services. By using the Service, users also agree to the [YouTube Terms of Service](https://www.youtube.com/t/terms).
@@ -180,6 +182,6 @@ If a user violates Article 9, the Operator may issue a warning, remove content, 
 For questions about the Service or these Terms, email [imgyeonglee@gmail.com](mailto:imgyeonglee@gmail.com).
 
 ## Addendum
-These Terms take effect on November 6, 2026 (KST).
+These Terms take effect on December 24, 2026 (KST).
 `,
 };

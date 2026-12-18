@@ -18,11 +18,22 @@ type Props = {
         event: 'player:play' | 'player:pause' | 'player:next' | 'player:prev' | 'player:seek' | 'room:loop',
         payload?: unknown,
     ) => Promise<AckResult>;
+    /** Tighter, for the folded room's single card: a one-line title and a smaller play button. */
+    compact?: boolean;
 };
 
 const LOOP_NEXT: Record<LoopMode, LoopMode> = { none: 'all', all: 'one', one: 'none' };
 
-export function PlayerControls({ current, playback, loopMode, canControl, hasItems, positionOf, act }: Props) {
+export function PlayerControls({
+    current,
+    playback,
+    loopMode,
+    canControl,
+    hasItems,
+    positionOf,
+    act,
+    compact = false,
+}: Props) {
     const { t } = useI18n();
     const [now, setNow] = useState(0);
     const [scrub, setScrub] = useState<number | null>(null);
@@ -47,9 +58,12 @@ export function PlayerControls({ current, playback, loopMode, canControl, hasIte
     }
 
     return (
-        <div className="space-y-3">
+        <div className={compact ? 'space-y-2' : 'space-y-3'}>
             <div>
-                <h2 data-song-title className="line-clamp-2 text-lg font-semibold leading-snug">
+                <h2
+                    data-song-title
+                    title={compact ? current?.title : undefined}
+                    className={`${compact ? 'line-clamp-1' : 'line-clamp-2'} text-lg font-semibold leading-snug`}>
                     {current?.title ?? t.player.noSong}
                 </h2>
                 <p className="truncate text-sm text-lime/55">
@@ -62,7 +76,11 @@ export function PlayerControls({ current, playback, loopMode, canControl, hasIte
                 {current?.memo && (
                     <p data-memo className="mt-2 flex items-start gap-1.5 rounded-lg bg-moss/15 px-2.5 py-1.5 text-sm text-lime/90">
                         <Icon as={LuStickyNote} className="mt-0.5 size-4 shrink-0 text-moss" />
-                        <span className="whitespace-pre-wrap wrap-break-word">{current.memo}</span>
+                        <span
+                            title={compact ? current.memo : undefined}
+                            className={compact ? 'line-clamp-1 wrap-break-word' : 'whitespace-pre-wrap wrap-break-word'}>
+                            {current.memo}
+                        </span>
                     </p>
                 )}
             </div>
@@ -111,7 +129,7 @@ export function PlayerControls({ current, playback, loopMode, canControl, hasIte
                 </button>
                 <button
                     data-play-button
-                    className="inline-flex size-14 items-center justify-center rounded-full bg-moss text-pine shadow-lg transition hover:bg-lime disabled:opacity-40"
+                    className={`inline-flex ${compact ? 'size-12' : 'size-14'} items-center justify-center rounded-full bg-moss text-pine shadow-lg transition hover:bg-lime disabled:opacity-40`}
                     onClick={() => act(playback.isPlaying ? 'player:pause' : 'player:play')}
                     disabled={!canControl || !hasItems}
                     aria-label={playback.isPlaying ? t.player.pause : t.player.play}

@@ -1,6 +1,6 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
-import { ROOMS_PER_MINUTE } from '@/lib/limits';
+import { ROOMS_PER_MINUTE, THEME_SAVES_PER_10_MIN } from '@/lib/limits';
 
 // Attempt limits per IP address, counted in Upstash Redis: serverless functions don't remember
 // anything between requests, so the counts live there. Works without Redis (local dev): no limits.
@@ -20,13 +20,15 @@ const limiters = redis && {
     email: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(10, '1 h'), prefix: 'norabox:rl:email' }),
     // Making rooms, for everyone: stops a script from making dozens of rooms in a burst.
     room: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(ROOMS_PER_MINUTE, '1 m'), prefix: 'norabox:rl:room' }),
+    // Saving a room's custom theme, which may upload a wallpaper to R2.
+    theme: new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(THEME_SAVES_PER_10_MIN, '10 m'), prefix: 'norabox:rl:theme' }),
 };
 
 /**
  * Whether this IP may make another `action` attempt now. Always yes without Redis, and also if
  * Redis can't be reached: an outage there shouldn't lock everyone out of their account.
  */
-export async function allowAttempt(action: 'signup' | 'login' | 'email' | 'room', ip: string) {
+export async function allowAttempt(action: 'signup' | 'login' | 'email' | 'room' | 'theme', ip: string) {
     if (!limiters) return true;
     try {
         return (await limiters[action].limit(ip)).success;

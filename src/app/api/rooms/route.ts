@@ -5,6 +5,7 @@ import { jsonError, readJson, validationError } from '@/lib/http';
 import { MAX_MEMO } from '@/lib/limits';
 import { prisma } from '@/lib/prisma';
 import { canViewPost } from '@/lib/post-access';
+import { customThemeSchema } from '@/lib/custom-theme';
 import { allowAttempt, clientIp } from '@/lib/rate-limit';
 import { ROOM_THEMES } from '@/lib/room-themes';
 import { isThemeOpen } from '@/lib/limited-themes';
@@ -21,6 +22,11 @@ const createRoomSchema = z.object({
     theme: z.enum(ROOM_THEMES, 'invalidInput').optional().default('default'),
     /** Share token, when importing someone else's unlisted playlist through its share link. */
     importShareToken: z.string().max(100).optional(),
+    /**
+     * The owner's own colors (members with a confirmed email only). Its wallpaper is uploaded next,
+     * through PUT /api/rooms/[code]/theme.
+     */
+    custom: customThemeSchema.optional(),
 });
 
 export async function POST(req: Request) {
@@ -31,6 +37,8 @@ export async function POST(req: Request) {
     // A limited theme picked just before it ended: the room starts with the default one instead.
     const theme = isThemeOpen(parsed.data.theme) ? parsed.data.theme : 'default';
     const me = await getCurrentUser();
+    if (parsed.data.custom && !me) return jsonError('customThemeLogin', 401);
+    if (parsed.data.custom && !me?.emailVerified) return jsonError('customThemeVerify', 403);
     const slug = name.toLowerCase();
 
     const imported = importPostId
@@ -66,6 +74,7 @@ export async function POST(req: Request) {
             ownerClientId: clientId,
             ownerUserId: me?.id ?? null,
             theme,
+            customTheme: parsed.data.custom,
             // The first song becomes the current one when the room loads (paused until someone presses play).
             items: imported
                 ? {

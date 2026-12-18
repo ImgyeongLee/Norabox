@@ -9,7 +9,7 @@ import { MOTION_COOKIE } from '@/lib/room-themes';
  * Per-browser switch for the room theme's moving background. Off brings back the still
  * background (and the blurred cards); remembered for a year in a cookie the room page reads.
  */
-export function MotionToggle({ on }: { on: boolean }) {
+export function MotionToggle({ on, compact = false }: { on: boolean; compact?: boolean }) {
     const { t } = useI18n();
     const router = useRouter();
     const [pending, startTransition] = useTransition();
@@ -22,11 +22,20 @@ export function MotionToggle({ on }: { on: boolean }) {
         startTransition(() => router.refresh());
     }
 
+    // Compact: the label alone beside the switch (the hint as a tooltip), for the folded room's card.
     return (
-        <div className="mt-4 flex items-center gap-3 border-t border-leaf/25 pt-4">
-            <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{t.motion.label}</p>
-                <p className="text-xs text-lime/55">{t.motion.hint}</p>
+        <div
+            title={compact ? t.motion.hint : undefined}
+            className={compact ? 'flex shrink-0 items-center gap-2' : 'mt-4 flex items-center gap-3 border-t border-leaf/25 pt-4'}>
+            <div className={compact ? 'whitespace-nowrap text-xs font-medium' : 'min-w-0 flex-1'}>
+                {compact ? (
+                    t.motion.label
+                ) : (
+                    <>
+                        <p className="text-sm font-medium">{t.motion.label}</p>
+                        <p className="text-xs text-lime/55">{t.motion.hint}</p>
+                    </>
+                )}
             </div>
             <button
                 type="button"

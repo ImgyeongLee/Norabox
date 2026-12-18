@@ -292,13 +292,15 @@ input[type="range"].slider::-moz-range-thumb {
 }
 /* Behind a moving background, blurring cards and the header would be recomputed every frame
    (the costliest part). Instead, cards get the color they had with blur (35% card color over
-   the page color), nearly solid, so they look the same without it. */
-body:has(.theme-backdrop) .card {
+   the page color), nearly solid, so they look the same without it. The season's snow counts only
+   where it shows: rooms with a theme of their own hide it (below). Custom-theme cards (a custom
+   room, or its preview in the editor while the snow falls) always keep the owner's opacity. */
+:is(body:has(.theme-backdrop:not(.snowfall)), body:has(.snowfall):not(:has(style[data-own-theme]))) .card:not([data-room-custom] *) {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background-color: color-mix(in srgb, color-mix(in srgb, var(--color-fern) 35%, var(--color-pine)) 88%, transparent);
 }
-body:has(.theme-backdrop) header.sticky {
+:is(body:has(.theme-backdrop:not(.snowfall)), body:has(.snowfall):not(:has(style[data-own-theme]))) header.sticky {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background-color: color-mix(in srgb, var(--color-pine) 94%, transparent);
@@ -977,14 +979,15 @@ body [data-room-skin="garden"] .card {
   justify-content: center;
 }
 @media (min-width: 1024px) {
-  /* The same columns and gap as the room grid below (RoomClient: lg:grid-cols-[1.35fr_1fr], gap-5). */
-  [data-room-skin="garden"] [data-room-header] {
+  /* The same columns and gap as the room grid below (RoomClient: lg:grid-cols-[1.35fr_1fr], gap-5);
+     with the side panel folded away, the one-column layout above stays, over the centered player. */
+  [data-room-skin="garden"] [data-room-header]:not([data-folded]) {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     column-gap: 1.25rem;
     align-items: end;
   }
-  [data-room-skin="garden"] [data-room-header] > :last-child {
+  [data-room-skin="garden"] [data-room-header]:not([data-folded]) > :last-child {
     justify-content: flex-end;
     margin-left: 0;
   }
@@ -1251,14 +1254,15 @@ body [data-room-skin$="cottage"] .card:is(:has([data-play-button]), :has([role="
   justify-content: center;
 }
 @media (min-width: 1024px) {
-  /* The same columns and gap as the room grid below (RoomClient: lg:grid-cols-[1.35fr_1fr], gap-5). */
-  [data-room-skin$="cottage"] [data-room-header] {
+  /* The same columns and gap as the room grid below (RoomClient: lg:grid-cols-[1.35fr_1fr], gap-5);
+     with the side panel folded away, the one-column layout above stays, over the centered player. */
+  [data-room-skin$="cottage"] [data-room-header]:not([data-folded]) {
     display: grid;
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     column-gap: 1.25rem;
     align-items: end;
   }
-  [data-room-skin$="cottage"] [data-room-header] > :last-child {
+  [data-room-skin$="cottage"] [data-room-header]:not([data-folded]) > :last-child {
     justify-content: flex-end;
     margin-left: 0;
   }
@@ -1422,4 +1426,64 @@ body [data-room-preview][data-room-skin="cyberpunk"] .card {
 [data-room-preview][data-room-skin$="cottage"] {
   border-radius: 26px;
   border-color: var(--color-leaf);
+}
+
+/* The folded room's player card (RoomClient, side panel folded away): --fold-scale (the custom
+   theme's size, FOLDED_SIZE) of the player's width with the panel out, so "large" is that width.
+   With the panel out, wide screens split the room 1.35 : 1 with a 1.25rem gap (RoomClient's grid);
+   narrower ones give the player the full width. Never narrower than 20rem (or the screen). */
+.room-compact {
+  max-width: max(min(100%, 20rem), calc(100% * var(--fold-scale, 0.8)));
+}
+@media (min-width: 1024px) {
+  .room-compact {
+    max-width: max(20rem, calc((100% - 1.25rem) * 1.35 / 2.35 * var(--fold-scale, 0.8)));
+  }
+}
+/* The same in the editor's room preview, whose grid splits 1.35 : 1 with a 1rem gap from sm up. */
+[data-preview-folded] {
+  width: max(min(100%, 12rem), calc(100% * var(--fold-scale)));
+}
+@media (min-width: 640px) {
+  [data-preview-folded] {
+    width: max(12rem, calc((100% - 1rem) * 1.35 / 2.35 * var(--fold-scale)));
+  }
+}
+/* Skins that stack the room header (code, ornament, then the buttons) put it back on one line
+   while the side panel is folded, so the height goes to the player instead. */
+@media (min-width: 1024px) {
+  :is([data-room-skin="garden"], [data-room-skin$="cottage"]) [data-room-header][data-folded] {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+/* The cottage's big gumdrop play button, a size down in the folded card. */
+[data-room-skin$="cottage"] .room-compact [data-play-button] {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+/* ── Custom room themes (src/lib/custom-theme.ts) ───────────────────────────────────────────
+   The owner's image fills the screen behind the room (its blur, position and filters come as an
+   inline style), and the cards take the owner's opacity over it. The room's name sits straight on
+   the image, so it gets a soft shadow in the opposite tone to stay readable. */
+.room-wallpaper {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--color-pine);
+}
+.room-wallpaper-contained {
+  position: absolute;
+  z-index: 0;
+}
+/* As in the editor's previews: the owner's opacity alone, no frosted blur over the wallpaper (its
+   own blur is a wallpaper setting). */
+[data-room-custom] .card {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: color-mix(in srgb, var(--color-fern) var(--card-opacity, 70%), transparent);
+}
+[data-room-custom] [data-room-title] {
+  text-shadow: var(--wall-shadow);
 }

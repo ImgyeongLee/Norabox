@@ -6,6 +6,7 @@ import { purgeAvatar } from '@/lib/avatar-cache';
 import { jsonError, readJson, validationError } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { deleteOrphanScenarios } from '@/lib/scenarios';
+import { deleteBackground } from '@/lib/r2';
 import { avatarKey, deleteImage } from '@/lib/storage';
 import { usernameSchema } from '@/lib/validation';
 
@@ -36,7 +37,7 @@ export async function DELETE(req: Request) {
 
     const user = await prisma.user.findUniqueOrThrow({
         where: { id: me.id },
-        select: { passwordHash: true, avatarMime: true },
+        select: { passwordHash: true, avatarMime: true, savedThemes: { select: { background: true } } },
     });
     if (!(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
         return jsonError('currentPasswordWrong', 400, { password: 'currentPasswordWrong' });
@@ -50,6 +51,14 @@ export async function DELETE(req: Request) {
             return jsonError('generic', 502);
         }
         await purgeAvatar(me.id);
+    }
+    // Saved themes' wallpapers in R2 too (rooms the account made keep theirs until they close).
+    const themeImages = user.savedThemes.flatMap((t) => (t.background ? [t.background] : []));
+    try {
+        await Promise.all(themeImages.map(deleteBackground));
+    } catch (e) {
+        console.error('[account] delete from R2 failed', e);
+        return jsonError('generic', 502);
     }
     await prisma.user.deleteMany({ where: { id: me.id } });
     await endSession();

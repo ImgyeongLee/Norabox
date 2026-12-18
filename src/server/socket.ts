@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { avatarUrlFor } from "@/lib/avatar";
 import { USER_ACTIVE } from "@/lib/users";
 import { inactiveCutoff, purgeIfExpired } from "@/lib/rooms";
+import { deleteBackgrounds } from "@/lib/r2";
 import { verifySocketToken } from "@/lib/session";
 import { z } from "zod";
 import { MAX_MEMO, MAX_POST_TRACKS, MAX_ROOM_ITEMS, MAX_ROOM_MEMBERS } from "@/lib/limits";
@@ -53,6 +54,8 @@ class Room {
   unloadTimer: NodeJS.Timeout | null = null;
   private lastTouch = 0;
   private writes: Promise<unknown> = Promise.resolve();
+  /** Goes up when the admin changes the room's theme; each page reloads the theme when it sees it change. */
+  themeRev = 0;
 
   constructor(
     private io: IO,
@@ -112,6 +115,7 @@ class Room {
       masterVolume: this.masterVolume,
       loopMode: this.loopMode,
       locked: this.locked,
+      themeRev: this.themeRev,
       // undefined fields aren't serialized, so memos never leave the server for non-admins.
       items: forAdmin
         ? this.items
@@ -337,10 +341,12 @@ export async function sweepRooms() {
     const occupied = [...rooms.values()].filter((r) => r.members.size > 0).map((r) => r.id);
     if (occupied.length === 0) return;
     await prisma.room.updateMany({ where: { id: { in: occupied } }, data: { lastActiveAt: new Date() } });
-    const { count } = await prisma.room.deleteMany({
-      where: { lastActiveAt: { lt: inactiveCutoff() }, id: { notIn: occupied } },
-    });
-    if (count > 0) console.log(`[rooms] deleted ${count} inactive room(s)`);
+    // Raw, so the delete hands back the wallpapers (src/lib/r2.ts) to delete with the rooms.
+    const gone = await prisma.$queryRaw<{ background: string | null }[]>`
+      DELETE FROM "Room" WHERE "lastActiveAt" < ${inactiveCutoff()} AND NOT ("id" = ANY(${occupied}))
+      RETURNING "background"`;
+    if (gone.length > 0) console.log(`[rooms] deleted ${gone.length} inactive room(s)`);
+    await deleteBackgrounds(gone.map((r) => r.background));
   } catch (e) {
     console.error("[rooms] sweep failed", e);
   }
@@ -743,6 +749,15 @@ export function attachSocketServer(httpServer: HttpServer, opts: { corsOrigins?:
       room.broadcast();
       ok(ack);
     });
+
+    // Admin-only: the theme was just saved (PUT /api/rooms/[code]/theme); everyone reloads it.
+    socket.on(
+      "room:theme",
+      guarded(true, (room) => {
+        room.themeRev += 1;
+        room.broadcast();
+      }),
+    );
 
     socket.on("member:setRole", async (p, ack) => {
       const c = ctx();

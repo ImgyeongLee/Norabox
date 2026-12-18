@@ -38,9 +38,11 @@ type Props = {
     master: number;
     isAdmin: boolean;
     onMaster: (v: number) => void;
+    /** One row (my volume, then the room's), the hints moved into tooltips: the folded room's card. */
+    compact?: boolean;
 };
 
-export function VolumePanel({ personal, muted, onPersonal, onToggleMute, master, isAdmin, onMaster }: Props) {
+export function VolumePanel({ personal, muted, onPersonal, onToggleMute, master, isAdmin, onMaster, compact = false }: Props) {
     const { t } = useI18n();
     // Keep the admin's slider responsive while throttling what we send to the server.
     const [localMaster, setLocalMaster] = useState(master);
@@ -64,6 +66,37 @@ export function VolumePanel({ personal, muted, onPersonal, onToggleMute, master,
         }, 120);
     }
 
+    const muteButton = (
+        <button
+            className="icon-btn size-8 shrink-0"
+            onClick={onToggleMute}
+            aria-label={muted ? t.volume.unmute : t.volume.mute}>
+            <VolumeIcon muted={muted || personal === 0} />
+        </button>
+    );
+    const roomValue = isAdmin ? localMaster : master;
+    const roomHint = isAdmin ? t.volume.roomHintAdmin : t.volume.roomHint;
+
+    if (compact) {
+        return (
+            <div className="grid gap-x-5 gap-y-1.5 sm:grid-cols-2">
+                <div className="flex min-w-0 items-center gap-2" title={t.volume.mineHint}>
+                    {muteButton}
+                    <span className="shrink-0 whitespace-nowrap text-xs font-medium">{t.volume.mine}</span>
+                    <Slider label={t.volume.mine} value={muted ? 0 : personal} onChange={onPersonal} />
+                    <span className="w-9 shrink-0 text-right font-mono text-xs text-lime/55">
+                        {muted ? t.volume.muted : `${personal}%`}
+                    </span>
+                </div>
+                <div className="flex h-8 min-w-0 items-center gap-2" title={roomHint}>
+                    <span className="shrink-0 whitespace-nowrap text-xs font-medium">{t.volume.room}</span>
+                    <Slider label={t.volume.roomLabel} value={roomValue} onChange={changeMaster} disabled={!isAdmin} />
+                    <span className="w-9 shrink-0 text-right font-mono text-xs text-lime/55">{roomValue}%</span>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -72,12 +105,7 @@ export function VolumePanel({ personal, muted, onPersonal, onToggleMute, master,
                     <span className="font-mono text-xs text-lime/55">{muted ? t.volume.muted : `${personal}%`}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <button
-                        className="icon-btn size-8 shrink-0"
-                        onClick={onToggleMute}
-                        aria-label={muted ? t.volume.unmute : t.volume.mute}>
-                        <VolumeIcon muted={muted || personal === 0} />
-                    </button>
+                    {muteButton}
                     <Slider label={t.volume.mine} value={muted ? 0 : personal} onChange={onPersonal} />
                 </div>
                 <p className="mt-1 text-xs text-lime/45">{t.volume.mineHint}</p>
@@ -85,19 +113,17 @@ export function VolumePanel({ personal, muted, onPersonal, onToggleMute, master,
             <div>
                 <div className="mb-2 flex items-center justify-between text-sm">
                     <span className="font-medium">{t.volume.room}</span>
-                    <span className="font-mono text-xs text-lime/55">{isAdmin ? localMaster : master}%</span>
+                    <span className="font-mono text-xs text-lime/55">{roomValue}%</span>
                 </div>
                 <div className="flex h-8 items-center">
                     <Slider
                         label={t.volume.roomLabel}
-                        value={isAdmin ? localMaster : master}
+                        value={roomValue}
                         onChange={changeMaster}
                         disabled={!isAdmin}
                     />
                 </div>
-                <p className="mt-1 text-xs text-lime/45">
-                    {isAdmin ? t.volume.roomHintAdmin : t.volume.roomHint}
-                </p>
+                <p className="mt-1 text-xs text-lime/45">{roomHint}</p>
             </div>
         </div>
     );

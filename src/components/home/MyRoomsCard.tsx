@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { dateLocale } from '@/i18n/config';
 import { useI18n } from '@/i18n/client';
 import { getClientId } from '@/lib/client-identity';
+import { customPalette } from '@/lib/custom-theme';
 import { THEME_PALETTES } from '@/lib/room-themes';
 import type { OwnRoom } from '@/lib/rooms';
 
@@ -117,7 +118,7 @@ export function MyRoomsCard({ initial }: { initial: OwnRoom[] }) {
                     </div>
                     <ul className="mt-2 space-y-1.5">
                         {rooms.map((r) => {
-                            const p = THEME_PALETTES[r.theme];
+                            const p = r.custom ? customPalette(r.custom) : THEME_PALETTES[r.theme];
                             return (
                                 <li key={r.code} className="flex items-center gap-2.5 rounded-xl border border-leaf/50 bg-fern/50 py-2 pl-2.5 pr-2">
                                     <span
@@ -128,7 +129,7 @@ export function MyRoomsCard({ initial }: { initial: OwnRoom[] }) {
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate font-mono text-sm font-bold">{r.code}</span>
                                         <span className="block truncate text-xs text-lime/70">
-                                            {t.roomForms.themes[r.theme]} · {ago(r.lastActiveAt)}
+                                            {r.custom ? t.customTheme.name : t.roomForms.themes[r.theme]} · {ago(r.lastActiveAt)}
                                         </span>
                                     </span>
                                     <Link

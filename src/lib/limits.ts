@@ -23,6 +23,11 @@ export const VERIFY_LINK_TTL_SEC = 60 * 60 * 24;
 export const RESET_LINK_TTL_SEC = 60 * 60;
 /** Rooms anyone (guest or member) can make per minute from one IP address. */
 export const ROOMS_PER_MINUTE = 5;
+/** Custom-theme saves (each may upload a wallpaper) one IP address can make in 10 minutes. */
+export const THEME_SAVES_PER_10_MIN = 20;
+/** Custom themes one member can keep saved. */
+export const MAX_SAVED_THEMES = 10;
+export const MAX_THEME_NAME = 30;
 /** Drafts of new playlists one account keeps in a browser (Ctrl+S on /playlists/new). */
 export const MAX_DRAFTS = 3;
 /** A draft is deleted this many days after it was last saved. */
