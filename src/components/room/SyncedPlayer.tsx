@@ -40,6 +40,8 @@ const SEEK_COOLDOWN_MS = 3000;
 const SEEK_COOLDOWN_MAX_MS = 60_000;
 /** Most a seek aims ahead of the room (seconds), to make up for the time spent buffering there. */
 const MAX_SEEK_LEAD = 3;
+/** Longest a freshly loaded track is left to start by itself before the sync loop steps in (ms). */
+const LOAD_SETTLE_MAX_MS = 8000;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -68,6 +70,15 @@ export function SyncedPlayer(props: Props) {
     const checkSeek = useRef(false);
     const stuckTicks = useRef(0);
     const reportedDuration = useRef<string | null>(null);
+    /**
+     * Set while a track just loaded is starting. Until the new video reports its own states, the
+     * player still answers with the previous one's (its time near the old track's end, ENDED or
+     * PLAYING), which the sync loop would read as being far off and "fix" with a seek, so the new
+     * track restarted its buffering in its first seconds. The load already starts it at the room's
+     * position, so no seeks until it plays (or cues), unless the room changes again (`seq`).
+     * `own`: the new video's first state change has come.
+     */
+    const loading = useRef<{ seq: number; at: number; own: boolean } | null>(null);
 
     useEffect(() => {
         latest.current = props;
@@ -97,6 +108,11 @@ export function SyncedPlayer(props: Props) {
                     onReady: () => setReady(true),
                     onStateChange: (e) => {
                         const p = latest.current;
+                        const l = loading.current;
+                        if (l) {
+                            if (l.own && (e.data === YTState.PLAYING || e.data === YTState.CUED)) loading.current = null;
+                            else if (e.data !== YTState.PLAYING && e.data !== YTState.ENDED) l.own = true;
+                        }
                         playingSince.current = e.data === YTState.PLAYING ? Date.now() : null;
                         if (e.data === YTState.ENDED && loadedItem.current && p.playback.isPlaying) {
                             p.onEnded(loadedItem.current);
@@ -132,11 +148,13 @@ export function SyncedPlayer(props: Props) {
         if (!ready || !p) return;
         if (!props.videoId || !props.itemId) {
             loadedItem.current = null;
+            loading.current = null;
             p.stopVideo();
             return;
         }
         if (loadedItem.current === props.itemId) return;
         loadedItem.current = props.itemId;
+        loading.current = { seq: latest.current.playback.seq, at: Date.now(), own: false };
         lastSeek.current = Date.now();
         cooldown.current = SEEK_COOLDOWN_MS;
         checkSeek.current = false;
@@ -165,6 +183,10 @@ export function SyncedPlayer(props: Props) {
             const expected = expectedPosition();
             const drift = p.getCurrentTime() - expected;
             const now = Date.now();
+            // A track still starting is left alone (see `loading`), unless the room changed since.
+            const l = loading.current;
+            if (l && (now - l.at > LOAD_SETTLE_MAX_MS || playback.seq !== l.seq)) loading.current = null;
+            const settling = loading.current !== null;
 
             if (playback.isPlaying) {
                 const duration = p.getDuration();
@@ -183,7 +205,7 @@ export function SyncedPlayer(props: Props) {
                 }
                 // A room change (force: someone seeked, played, …) is followed right away; otherwise
                 // only steady playback is corrected, and not before the cooldown is over.
-                const canCorrect = force || (steady && now - lastSeek.current > cooldown.current);
+                const canCorrect = !settling && (force || (steady && now - lastSeek.current > cooldown.current));
                 if (Math.abs(drift) > DRIFT_TOLERANCE && canCorrect) {
                     p.seekTo(Math.max(0, expected + seekLead.current), true);
                     lastSeek.current = now;
@@ -200,7 +222,7 @@ export function SyncedPlayer(props: Props) {
                 stuckTicks.current = 0;
                 checkSeek.current = false;
                 if (state === YTState.PLAYING || state === YTState.BUFFERING) p.pauseVideo();
-                if (Math.abs(drift) > PAUSED_TOLERANCE && (force || now - lastSeek.current > SEEK_COOLDOWN_MS)) {
+                if (!settling && Math.abs(drift) > PAUSED_TOLERANCE && (force || now - lastSeek.current > SEEK_COOLDOWN_MS)) {
                     p.seekTo(playback.position, true);
                     lastSeek.current = now;
                 }

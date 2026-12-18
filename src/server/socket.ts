@@ -213,6 +213,16 @@ class Room {
     this.broadcast();
   }
 
+  /**
+   * The current track's length just became known (a listener's player reported it): the end timer
+   * can be set now. Playback itself didn't change, so its `seq` stays: a new one makes every player
+   * resync at once, which (as this comes right as a track starts) cut into its first seconds.
+   */
+  durationLearned() {
+    this.scheduleEnd();
+    this.broadcast();
+  }
+
   /** Server-side timer that advances the playlist when the current track ends. */
   private scheduleEnd() {
     if (this.endTimer) clearTimeout(this.endTimer);
@@ -533,7 +543,7 @@ export function attachSocketServer(httpServer: HttpServer, opts: { corsOrigins?:
       if (!item || item.durationSec) return;
       item.durationSec = duration;
       prisma.playlistItem.update({ where: { id: item.id }, data: { durationSec: duration } }).catch(console.error);
-      if (c.room.playback.itemId === item.id) c.room.setPlayback({ position: c.room.positionNow() });
+      if (c.room.playback.itemId === item.id) c.room.durationLearned();
       else c.room.broadcast();
     });
 
