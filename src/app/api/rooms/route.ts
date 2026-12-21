@@ -10,8 +10,10 @@ import { allowAttempt, clientIp } from '@/lib/rate-limit';
 import { ROOM_THEMES } from '@/lib/room-themes';
 import { isThemeOpen } from '@/lib/limited-themes';
 import { purgeIfExpired } from '@/lib/rooms';
+import { importedSongsSchema } from '@/lib/trpg-import';
 import { authorName } from '@/lib/users';
 import { roomCodeSchema } from '@/lib/validation';
+import { getVideos, YouTubeError } from '@/lib/youtube';
 
 const createRoomSchema = z.object({
     name: roomCodeSchema,
@@ -27,18 +29,25 @@ const createRoomSchema = z.object({
      * through PUT /api/rooms/[code]/theme.
      */
     custom: customThemeSchema.optional(),
+    /**
+     * Songs sent from TRPG Pasta (src/lib/trpg-import.ts), in order, each with an optional memo.
+     * Members only. Only the video ids are trusted: titles and the rest are looked up here.
+     */
+    songs: importedSongsSchema.optional(),
 });
 
 export async function POST(req: Request) {
     if (!(await allowAttempt('room', clientIp(req)))) return jsonError('roomRateLimit', 429);
     const parsed = createRoomSchema.safeParse(await readJson(req));
     if (!parsed.success) return validationError(parsed.error);
-    const { name, clientId, importPostId, importShareToken } = parsed.data;
+    const { name, clientId, importPostId, importShareToken, songs } = parsed.data;
+    if (songs && importPostId) return jsonError('invalidInput');
     // A limited theme picked just before it ended: the room starts with the default one instead.
     const theme = isThemeOpen(parsed.data.theme) ? parsed.data.theme : 'default';
     const me = await getCurrentUser();
     if (parsed.data.custom && !me) return jsonError('customThemeLogin', 401);
     if (parsed.data.custom && !me?.emailVerified) return jsonError('customThemeVerify', 403);
+    if (songs && !me) return jsonError('importLogin', 401);
     const slug = name.toLowerCase();
 
     const imported = importPostId
@@ -67,6 +76,29 @@ export async function POST(req: Request) {
     if (existing) {
         return jsonError('roomNameTaken', 409, { name: 'roomNameTaken' });
     }
+
+    // TRPG Pasta songs: each video looked up (once, however often it repeats); ones that can't be
+    // found or embedded are left out, and the order and memos stay as sent.
+    let sent: { videoId: string; title: string; channel: string; thumbnail: string; durationSec: number | null; memo: string | null }[] | null =
+        null;
+    if (songs && me) {
+        let videos;
+        try {
+            videos = await getVideos([...new Set(songs.map((s) => s.videoId))]);
+        } catch (e) {
+            if (e instanceof YouTubeError) return jsonError(e.code, 502);
+            console.error('[rooms] song lookup failed', e);
+            return jsonError('videoLookupFailed', 502);
+        }
+        const byId = new Map(videos.map((v) => [v.videoId, v]));
+        sent = songs.flatMap(({ videoId, memo }) => {
+            const v = byId.get(videoId);
+            return v
+                ? [{ videoId, title: v.title, channel: v.channel, thumbnail: v.thumbnail, durationSec: v.durationSec, memo: memo?.trim() || null }]
+                : [];
+        });
+        if (sent.length === 0) return jsonError('importNoSongs', 422);
+    }
     const room = await prisma.room.create({
         data: {
             code: name,
@@ -87,7 +119,9 @@ export async function POST(req: Request) {
                           addedBy: authorName(imported.author, imported.anonymous) ?? '',
                       })),
                   }
-                : undefined,
+                : sent && me
+                  ? { create: sent.map((song, position) => ({ ...song, position, addedBy: me.username })) }
+                  : undefined,
         },
         select: { code: true },
     });

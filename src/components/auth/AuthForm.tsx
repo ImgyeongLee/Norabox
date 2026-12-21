@@ -7,13 +7,14 @@ import { Field } from '@/components/auth/Field';
 import { Turnstile } from '@/components/auth/Turnstile';
 import { useI18n } from '@/i18n/client';
 import { emailErrorText } from '@/lib/email-errors';
+import { safeNextPath } from '@/lib/safe-next';
 import { useJsonForm } from '@/lib/use-json-form';
 
 export function AuthForm({ mode, contactEmail = null }: { mode: 'login' | 'signup'; contactEmail?: string | null }) {
     const router = useRouter();
     const params = useSearchParams();
-    const next = params.get('next');
-    const redirectTo = next?.startsWith('/') && !next.startsWith('//') ? next : '/';
+    // Only ever a path on this site (src/lib/safe-next.ts).
+    const redirectTo = safeNextPath(params.get('next'));
     const { errors: codes, busy, submit, retryAt } = useJsonForm();
     const { t, tError, locale } = useI18n();
     const [attempts, setAttempts] = useState(0);
@@ -39,7 +40,7 @@ export function AuthForm({ mode, contactEmail = null }: { mode: 'login' | 'signu
 
     const isSignup = mode === 'signup';
     const other = isSignup ? '/login' : '/signup';
-    const otherHref = next ? `${other}?next=${encodeURIComponent(next)}` : other;
+    const otherHref = redirectTo !== '/' ? `${other}?next=${encodeURIComponent(redirectTo)}` : other;
 
     return (
         <div className="card p-6 sm:p-8">

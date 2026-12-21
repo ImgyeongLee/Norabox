@@ -33,6 +33,7 @@ export function CreateRoomForm({
     importing,
     initialName = '',
     initialError = null,
+    nextHint,
     onNext,
 }: {
     importing?: ImportingPlaylist | null;
@@ -40,6 +41,8 @@ export function CreateRoomForm({
     initialName?: string;
     /** Shown when step 2 found the name taken after all. */
     initialError?: string | null;
+    /** What step 2 will do, in place of the usual hint (the TRPG Pasta import page). */
+    nextHint?: string;
     onNext: (name: string) => void;
 }) {
     const { t, tError } = useI18n();
@@ -103,7 +106,7 @@ export function CreateRoomForm({
                     spellCheck={false}
                     aria-invalid={!!error}
                     aria-describedby="room-name-hint"
-                    autoFocus={!!importing || !!initialName}
+                    autoFocus={!!importing || !!nextHint || !!initialName}
                 />
                 <button className="btn-primary shrink-0" disabled={busy || !name}>
                     {busy ? t.roomForms.checking : t.roomForms.next}
@@ -112,7 +115,7 @@ export function CreateRoomForm({
             </div>
             <p id="room-name-hint" className={error ? 'field-error' : 'mt-1.5 text-xs text-lime/50'}>
                 {error ??
-                    `${t.roomForms.roomNameHint} ${importing ? t.home.importHint : t.roomForms.nextHint}`}
+                    `${t.roomForms.roomNameHint} ${nextHint ?? (importing ? t.home.importHint : t.roomForms.nextHint)}`}
             </p>
         </form>
     );

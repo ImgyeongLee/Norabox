@@ -20,6 +20,7 @@ import {
     VariantSwitch,
     type CustomAccess,
 } from '@/components/theme/ThemePicker';
+import { clearTrpgImport, type ImportedSong } from '@/lib/trpg-import';
 import { useI18n } from '@/i18n/client';
 import { getClientId } from '@/lib/client-identity';
 import { DEFAULT_CUSTOM_THEME, type SavedThemeView } from '@/lib/custom-theme';
@@ -45,6 +46,7 @@ export function ThemeStep({
     name,
     themes,
     importing,
+    trpgSongs,
     customAccess,
     uploadsAvailable,
     onBack,
@@ -53,6 +55,8 @@ export function ThemeStep({
     name: string;
     themes: ThemeOption[];
     importing?: ImportingPlaylist | null;
+    /** Songs sent from TRPG Pasta (src/app/import/trpg-pasta), the room's playlist to be. */
+    trpgSongs?: ImportedSong[] | null;
     customAccess: CustomAccess;
     /** Whether wallpaper uploads are set up (R2). */
     uploadsAvailable: boolean;
@@ -120,6 +124,7 @@ export function ThemeStep({
                         ...(startCustom ? { custom: startCustom } : {}),
                         ...(importing ? { importPostId: importing.id } : {}),
                         ...(importing?.shareToken ? { importShareToken: importing.shareToken } : {}),
+                        ...(trpgSongs ? { songs: trpgSongs } : {}),
                     }),
                 });
                 const data = await res.json();
@@ -129,6 +134,8 @@ export function ThemeStep({
                 code = data.code as string;
                 // So the home page can offer this room again later (MyRoomsCard).
                 rememberMadeRoom();
+                // The songs are in the room now; going back to the import page shouldn't offer them again.
+                if (trpgSongs) clearTrpgImport();
             }
             // The wallpaper: one picked here is uploaded; a saved theme's is copied for the room.
             const image = savedPick ? savedImage(savedPick) : useCustom ? draft.image : null;
@@ -213,6 +220,11 @@ export function ThemeStep({
                 {importing && (
                     <p className="mt-2 text-sm text-lime/80">
                         <span className="font-semibold text-moss">{t.home.importing}</span> · {importing.title}
+                    </p>
+                )}
+                {trpgSongs && (
+                    <p className="mt-2 text-sm text-lime/80">
+                        <span className="font-semibold text-moss">{t.trpgImport.importing}</span> · {t.common.songs(trpgSongs.length)}
                     </p>
                 )}
             </div>

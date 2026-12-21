@@ -33,6 +33,7 @@ export default function robots(): MetadataRoute.Robots {
                     '/api/',
                     '/room/',
                     '/s/',
+                    '/import/',
                     '/login',
                     '/signup',
                     '/forgot-password',
