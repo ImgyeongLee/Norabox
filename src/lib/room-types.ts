@@ -52,7 +52,22 @@ export type RoomSnapshot = {
 export type AckResult = { ok: true } | { ok: false; error: string };
 export type Ack = (res: AckResult) => void;
 
-export type JoinPayload = { code: string; clientId: string; name: string };
+export type JoinPayload = {
+  code: string;
+  clientId: string;
+  name: string;
+  /**
+   * 2: this page keeps the playlist between messages, so `room:state` may leave it out while it
+   * hasn't changed. Pages without it (older tabs during a deploy) always get the whole state.
+   */
+  proto?: number;
+};
+
+/** The protocol this app speaks (see JoinPayload.proto). */
+export const ROOM_PROTOCOL = 2;
+
+/** A `room:state` message: the room's state, without `items` when the page already has that playlist. */
+export type RoomStateMessage = Omit<RoomSnapshot, "items"> & { items?: PlaylistEntry[] };
 export type JoinResult =
   | { ok: true; memberId: string; snapshot: RoomSnapshot }
   | { ok: false; error: string };
@@ -85,7 +100,7 @@ export interface ClientToServerEvents {
 }
 
 export interface ServerToClientEvents {
-  "room:state": (s: RoomSnapshot) => void;
+  "room:state": (s: RoomStateMessage) => void;
 }
 
 export const canControl = (role: Role | undefined) => role === "admin" || role === "dj";

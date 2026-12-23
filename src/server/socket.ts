@@ -20,8 +20,10 @@ import type {
   PlaylistEntry,
   Role,
   RoomSnapshot,
+  RoomStateMessage,
   ServerToClientEvents,
 } from "@/lib/room-types";
+import { ROOM_PROTOCOL } from "@/lib/room-types";
 
 type IO = Server<ClientToServerEvents, ServerToClientEvents>;
 type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
@@ -56,6 +58,17 @@ class Room {
   private writes: Promise<unknown> = Promise.resolve();
   /** Goes up when the admin changes the room's theme; each page reloads the theme when it sees it change. */
   themeRev = 0;
+  /**
+   * The playlist each copy (admin / everyone) last had, as JSON, and a number that goes up whenever
+   * it changes. Comparing the real thing rather than marking each change means no edit can be missed.
+   */
+  private itemsKey = { admin: "", everyone: "" };
+  private itemsVer = { admin: 0, everyone: 0 };
+  /**
+   * Tabs that keep the playlist between messages (protocol 2), with the playlist version each was
+   * last sent. They get `items` only when it changed; every other tab gets the whole state.
+   */
+  private sentItems = new Map<string, { copy: "admin" | "everyone"; ver: number }>();
 
   constructor(
     private io: IO,
@@ -136,15 +149,60 @@ class Room {
     return run;
   }
 
+  /** The version of this copy's playlist, counting up when it differs from the last one seen. */
+  private itemsVersion(copy: "admin" | "everyone", items: PlaylistEntry[]) {
+    const key = JSON.stringify(items);
+    if (key !== this.itemsKey[copy]) {
+      this.itemsKey[copy] = key;
+      this.itemsVer[copy]++;
+    }
+    return this.itemsVer[copy];
+  }
+
+  /** A member's state on joining (always whole); remembers that this tab now has the playlist. */
+  joinSnapshot(socketId: string, forAdmin: boolean, lean: boolean): RoomSnapshot {
+    const snap = this.snapshot(forAdmin);
+    const copy = forAdmin ? "admin" : "everyone";
+    const ver = this.itemsVersion(copy, snap.items);
+    if (lean) this.sentItems.set(socketId, { copy, ver });
+    return snap;
+  }
+
+  /** A tab left: forget what it was sent. */
+  forgetSocket(socketId: string) {
+    this.sentItems.delete(socketId);
+  }
+
   broadcast() {
     this.touch();
-    // Per connection, because the admin's copy includes memos.
-    let adminCopy: RoomSnapshot | undefined;
-    let everyoneCopy: RoomSnapshot | undefined;
-    for (const m of this.members.values()) {
-      const isAdmin = this.roleOf(m) === "admin";
-      const state = isAdmin ? (adminCopy ??= this.snapshot(true)) : (everyoneCopy ??= this.snapshot(false));
-      for (const socketId of m.sockets) this.io.to(socketId).emit("room:state", state);
+    // The admin's copy includes memos and hidden songs; each copy goes out whole to tabs that need
+    // the playlist (it changed, or they're older tabs) and without it to the rest. Each group is one
+    // emit, so Socket.IO encodes the message once per group rather than once per tab.
+    const copies = { admin: [] as string[], everyone: [] as string[] };
+    for (const m of this.members.values()) copies[this.roleOf(m) === "admin" ? "admin" : "everyone"].push(...m.sockets);
+    for (const copy of ["admin", "everyone"] as const) {
+      const sockets = copies[copy];
+      if (sockets.length === 0) continue;
+      const state = this.snapshot(copy === "admin");
+      const ver = this.itemsVersion(copy, state.items);
+      const whole: string[] = [];
+      const lean: string[] = [];
+      for (const id of sockets) {
+        const sent = this.sentItems.get(id);
+        if (!sent) whole.push(id);
+        else if (sent.copy === copy && sent.ver === ver) lean.push(id);
+        else {
+          sent.copy = copy;
+          sent.ver = ver;
+          whole.push(id);
+        }
+      }
+      if (whole.length) this.io.to(whole).emit("room:state", state);
+      if (lean.length) {
+        // An undefined field isn't sent at all.
+        const message: RoomStateMessage = { ...state, items: undefined };
+        this.io.to(lean).emit("room:state", message);
+      }
     }
   }
 
@@ -372,6 +430,18 @@ export function attachSocketServer(httpServer: HttpServer, opts: { corsOrigins?:
     ...(opts.corsOrigins?.length ? { cors: { origin: opts.corsOrigins } } : {}),
     // Leave other upgrade requests (e.g. Next.js HMR) alone.
     destroyUpgrade: false,
+    // Compress big messages (a whole playlist: a 100-song room's state shrinks from ~25 KB to ~5 KB).
+    // Small ones (playback, members, acks) go as they are, so most messages cost no CPU. Each message
+    // is compressed on its own with a small window: ~40 KB of zlib memory per tab instead of ~300 KB,
+    // for a 512 MB server, at almost the same ratio. Browsers that don't offer it get plain messages.
+    perMessageDeflate: {
+      threshold: 4096,
+      zlibDeflateOptions: { level: 1, memLevel: 6 },
+      serverMaxWindowBits: 11,
+      clientMaxWindowBits: 11,
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+    },
   });
 
   // Only queries while rooms are occupied; see sweepRooms.
@@ -466,7 +536,12 @@ export function attachSocketServer(httpServer: HttpServer, opts: { corsOrigins?:
         await socket.join(room.id);
         room.touch();
 
-        ack({ ok: true, memberId: member.memberId, snapshot: room.snapshot(room.roleOf(member) === "admin") });
+        const lean = payload?.proto === ROOM_PROTOCOL;
+        ack({
+          ok: true,
+          memberId: member.memberId,
+          snapshot: room.joinSnapshot(socket.id, room.roleOf(member) === "admin", lean),
+        });
         room.broadcast();
       } catch (e) {
         console.error("[room] join failed", e);
@@ -479,6 +554,7 @@ export function attachSocketServer(httpServer: HttpServer, opts: { corsOrigins?:
       if (!c) return;
       const { room, member } = c;
       member.sockets.delete(socket.id);
+      room.forgetSocket(socket.id);
       if (member.sockets.size > 0) return;
       // Off the member list right away (snapshot leaves out members with no open tab)...
       room.broadcast();

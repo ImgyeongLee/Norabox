@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { getClientId } from '@/lib/client-identity';
-import type { AckResult, ClientToServerEvents, Playback, RoomSnapshot, ServerToClientEvents } from '@/lib/room-types';
+import {
+    ROOM_PROTOCOL,
+    type AckResult,
+    type ClientToServerEvents,
+    type Playback,
+    type RoomSnapshot,
+    type RoomStateMessage,
+    type ServerToClientEvents,
+} from '@/lib/room-types';
 
 type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -91,7 +99,7 @@ export function useRoom(code: string, name: string | null, signedIn: boolean) {
         socket.on('connect', async () => {
             const o = await measureClockOffset(socket);
             if (o != null) offset.current = o;
-            socket.emit('room:join', { code, clientId: getClientId(), name }, (res) => {
+            socket.emit('room:join', { code, clientId: getClientId(), name, proto: ROOM_PROTOCOL }, (res) => {
                 if (!res.ok) {
                     setFatal(res.error);
                     setStatus('error');
@@ -110,7 +118,10 @@ export function useRoom(code: string, name: string | null, signedIn: boolean) {
         });
         socket.on('disconnect', () => setStatus((s) => (s === 'error' ? s : 'reconnecting')));
         socket.io.on('reconnect_attempt', () => setStatus((s) => (s === 'error' ? s : 'reconnecting')));
-        socket.on('room:state', setSnapshot);
+        // Without `items` the playlist hasn't changed: keep the one we have (the join always brings it).
+        socket.on('room:state', (s: RoomStateMessage) =>
+            setSnapshot((prev) => (s.items ? { ...s, items: s.items } : prev ? { ...s, items: prev.items } : prev)),
+        );
 
         return () => {
             clearInterval(resync);
